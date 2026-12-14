@@ -32,8 +32,8 @@
   <meta name="twitter:image" content="https://assets.raggiesoft.com/raggiesoft-store/images/og/og-store-support.jpg" />
 
   <link rel="icon" type="image/png" href="https://assets.raggiesoft.com/common/images/favicon.png" />
-  <link rel="stylesheet" href="https://assets.raggiesoft.com/common/css/raggiesoft-network.css?v=20261213c" />
-  <link rel="stylesheet" href="/assets/styles.5eef0e27.css" />
+  <link rel="stylesheet" href="https://assets.raggiesoft.com/common/css/raggiesoft-network.css?v=20261213d" />
+  <link rel="stylesheet" href="/assets/styles.1cd5bf7e.css" />
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-P9RG9JVYB6"></script>
   <script>
@@ -103,7 +103,7 @@
             <span id="site-brand-sub" class="brand-sub-pill" hidden>Offizieller Shop</span>
           </span>
         </a>
-        <button type="button" id="header-back-all-stores" class="back-all-stores-btn" data-reset-all hidden>← Alle Markenshops</button>
+        <button type="button" id="header-back-all-stores" class="back-all-stores-btn" data-reset-all hidden>← Shop-Startseite</button>
       </div>
 
       <div class="header-actions-mobile">
@@ -134,7 +134,7 @@
 
       <div id="header-navigation-panel" class="nav-panel" data-rs-collapsible="true">
         <ul class="nav-list">
-          <li><a href="/de" class="nav-link" data-reset-all data-i18n="navStorefront" >Startseite</a></li>
+          <li><a href="/de" class="nav-link" data-reset-all data-i18n="navStorefront" >Shop-Startseite</a></li>
           <li><a href="/de/support" class="nav-link" data-i18n="navSupport" aria-current="page">Bestellhilfe &amp; FAQ</a></li>
           <li><a href="https://music.raggiesoft.com" class="nav-link" data-i18n="navListeningRoom">Kostenlos hören im Listening Room ↗</a></li>
         </ul>
@@ -142,16 +142,18 @@
     </div>
   </header>
 
+  <div id="store-retail-subbar" class="retail-subbar" hidden role="search" aria-label="Storefront Search and Departments"></div>
+
   <div id="store-preview-ribbon" class="preview-ribbon" hidden role="region" aria-label="Storefront Preview Mode">
     <div class="preview-ribbon-inner">
       <div>
-        <strong data-i18n="previewRibbonLabel">Vorschaumodus aktiv:</strong>
-        <span id="preview-mode-desc" style="margin-left:0.3rem;">Sie sehen den Vorschaukatalog mit 17 Markenshops, während Besucher „Demnächst“ sehen.</span>
+        <strong data-i18n="previewRibbonLabel">Preview Mode Active:</strong>
+        <span id="preview-mode-desc" style="margin-left:0.3rem;">Viewing the Retail Storefront &amp; 17 Brand Boutiques while the public sees Coming Soon.</span>
       </div>
       <div class="preview-ribbon-actions">
-        <button type="button" id="preview-toggle-source-btn" class="preview-mini-btn" data-action="toggle-catalog-source">Live Fourthwall-API (0)</button>
+        <button type="button" id="preview-toggle-source-btn" class="preview-mini-btn" data-action="toggle-catalog-source">View Raw Fourthwall API (0)</button>
         <button type="button" class="preview-mini-btn" data-action="refresh-fw-api">&#8635; Fourthwall API</button>
-        <button type="button" class="preview-mini-btn" data-exit-preview data-i18n="btnExitPreview">Vorschau beenden</button>
+        <button type="button" class="preview-mini-btn" data-exit-preview data-i18n="btnExitPreview">Exit Preview</button>
       </div>
     </div>
   </div>
@@ -165,7 +167,7 @@
       <div class="btn-row">
         <a href="https://raggiesoft-shop.fourthwall.com/contact" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="supportBtnContact">Contact Fourthwall Order Support ↗</a>
         <a href="https://raggiesoft-shop.fourthwall.com/pages/returns-faq" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="supportBtnFaq">Fourthwall Returns &amp; Shipping FAQ ↗</a>
-        <a href="/de" class="btn" data-i18n="supportBtnBack">← Back to Storefront</a>
+        <a href="/de" class="btn" data-i18n="supportBtnBack">← Back to Store Home</a>
       </div>
     </section>
 
@@ -213,7 +215,7 @@
       <div data-i18n="footerMorNotice">Merchant of Record Notice: All physical merchandise and paid digital master orders placed through this storefront are processed, taxed, fulfilled, and supported directly by Fourthwall Inc. as the independent legal Merchant of Record. RaggieSoft never collects or stores payment card numbers.</div>
       <div data-i18n="footerFictionNotice">Work of Fiction Disclaimer: All characters, bands (including The Stardust Engine, Crimson Node, Fractured Prisms, The Paper Wall, Mana Canvas, Firelight, The Arctic Symphony Project, and The Hoshizora Ensemble), biographies, universities (CPI, VDU), corporations (Apex Records, OmniCorp), transit agencies, and narrative events across RaggieSoft works are fictitious.</div>
       <div>
-        <a href="/de" data-i18n="navStorefront">Startseite</a> &bull;
+        <a href="/de" data-i18n="navStorefront">Shop-Startseite</a> &bull;
         <a href="/de/support" data-i18n="navSupport">Bestellhilfe &amp; FAQ</a> &bull;
         <a href="https://music.raggiesoft.com">The Listening Room</a> &bull;
         <a href="https://raggiesoft.com/about/privacy">Privacy Policy</a> &bull;
@@ -223,8 +225,8 @@
   </footer>
 
   <script>window.__RS_STORE_PAGE__ = {"defaultLocale":"de"};</script>
-  <script src="/assets/storefront-data.4bca9584.js" defer></script>
-  <script src="/assets/storefront-app.e260f596.js" defer></script>
-  <script src="https://assets.raggiesoft.com/common/js/raggiesoft-network.js?v=20261213c" defer></script>
+  <script src="/assets/storefront-data.ce8335c1.js" defer></script>
+  <script src="/assets/storefront-app.b61604fd.js" defer></script>
+  <script src="https://assets.raggiesoft.com/common/js/raggiesoft-network.js?v=20261213d" defer></script>
 </body>
 </html>

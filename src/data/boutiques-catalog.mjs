@@ -255,8 +255,10 @@ function escapeHtml(value) {
 }
 
 /**
- * Generates both the `$15.00 Studio Master Archive (.wav)` and `$8.00 Standard Digital Archive`
- * 5-part Engine Room Records listings for every playable album in `catalog.json`.
+ * Generates ONE unified Album listing per 100%-complete album in `catalog.json`,
+ * offering both `$8.00 Standard Digital (320 kbps MP3)` and `$15.00 Lossless Studio
+ * Master (.wav)` variants inside a single card (zero duplicate album cards, and zero
+ * incomplete albums!).
  */
 function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
   const out = [];
@@ -264,10 +266,14 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
   for (const album of errAlbums) {
     const artistSlug = String(album.artistSlug || '').trim();
     if (!validBoutiqueSlugs.has(artistSlug)) continue;
-    const playable = (album.tracks || []).filter((t) => t.isPlayable);
-    if (playable.length === 0) continue;
 
-    const olItems = playable
+    // Defense-in-depth completeness gate: every track in the album manifest MUST be playable!
+    const allTracks = Array.isArray(album.tracks) ? album.tracks : [];
+    if (allTracks.length === 0 || !allTracks.every((t) => Boolean(t.isPlayable))) {
+      continue;
+    }
+
+    const olItems = allTracks
       .map(
         (t) =>
           `<li><strong>${escapeHtml(t.title)}${t.version ? ` (${escapeHtml(t.version)})` : ''}</strong> &ndash; ${escapeHtml(t.duration || '0:00')}</li>`
@@ -280,95 +286,54 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
     const albumTitle = escapeHtml(album.title || album.slug);
     const albumDesc = escapeHtml(album.description || '');
 
-    // 1. $15.00 Lossless Studio Master Archive (.wav)
-    const wavDescHtml = [
-      `<p><strong>Engine Room Records: Lossless Audio Division</strong></p>`,
-      `<p>Experience <em>${albumTitle}</em> exactly as it sounded on the studio monitors. This premium vault release contains the uncompressed, pristine studio master files for ${artistName}&rsquo;s ${yearStr} release.</p>`,
+    const unifiedDescHtml = [
+      `<p><strong>Engine Room Records: Official Album Archive (MP3 &amp; Lossless .wav)</strong></p>`,
+      `<p>Collect the complete ${yearStr} release <em>${albumTitle}</em> by ${artistName} in your choice of portable High-Quality Digital MP3 or uncompressed Lossless Studio Master WAV.</p>`,
       albumDesc ? `<p>${albumDesc}</p>` : '',
-      `<p><strong>OFFICIAL TRACKLISTING</strong></p>`,
+      `<p><strong>OFFICIAL TRACKLISTING (${allTracks.length} TRACKS)</strong></p>`,
       `<ol>${olItems}</ol>`,
-      `<p><strong>THE AUDIOPHILE PAYLOAD</strong></p>`,
+      `<p><strong>CHOOSE YOUR EDITION</strong></p>`,
       `<ul>`,
-      `<li><strong>Lossless Masters:</strong> Pure, uncompressed WAV files for all ${playable.length} tracks, preserving the exact bit-depth and sample rate of the original studio renders.</li>`,
-      `<li><strong>The Master Booklet:</strong> Digital booklet featuring complete lyrics, liner notes, and production details.</li>`,
-      `<li><strong>Gallery Art:</strong> High-resolution 4K digital cover art.</li>`,
-      `<li><strong>Delivery:</strong> Packaged in a standard, easily extractable ZIP archive.</li>`,
+      `<li><strong>Standard Digital Edition ($8.00):</strong> Universal 320 kbps High-Quality MP3 files for all ${allTracks.length} tracks + complete digital lyric &amp; lore booklet + 4K cover art in a standard ZIP archive.</li>`,
+      `<li><strong>Lossless Studio Master Vault ($15.00):</strong> Pure, uncompressed studio master WAV renders for all ${allTracks.length} tracks + complete digital lyric &amp; lore booklet + 4K cover art in a standard ZIP archive.</li>`,
       `</ul>`,
       `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
-      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license.</em></p>`
+      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license. (Also available to stream free anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">The Listening Room</a>.)</em></p>`
     ]
       .filter(Boolean)
       .join('\n');
 
     out.push({
-      id: `preview-wav-${album.slug}`,
-      slug: `${album.slug}-studio-master-archive-wav`,
-      name: `${album.title} — Studio Master Archive (.wav)`,
+      id: `preview-album-${album.slug}`,
+      slug: `${album.slug}-album-archive`,
+      name: `${album.title}${album.year ? ` (${album.year})` : ''}`,
       department: 'music',
       boutique: artistSlug,
-      productType: 'albums-wav',
-      badgeLabel: 'Studio Master (.wav)',
-      descriptionHtml: wavDescHtml,
-      available: true,
-      minPrice: 15,
-      currency: 'USD',
-      primaryImage: artworkUrl,
-      variants: [
-        {
-          id: `var-wav-${album.slug}`,
-          name: 'Uncompressed WAV Studio Master + 4K Art + Booklet',
-          available: true,
-          price: 15,
-          currency: 'USD'
-        }
-      ],
-      collections: [artistSlug, 'albums', 'albums-wav'],
-      isSampleBlueprint: true
-    });
-
-    // 2. $8.00 Standard Digital Archive (High-Fidelity 320 kbps MP3 + Booklet + 4K Art)
-    const stdDescHtml = [
-      `<p><strong>Official Engine Room Records Digital Archive</strong></p>`,
-      `<p>Collect the complete portable digital edition of <em>${albumTitle}</em> (${yearStr}) by ${artistName}, pre-tagged and packaged for instant offline listening across phones, laptops, and car stereos.</p>`,
-      albumDesc ? `<p>${albumDesc}</p>` : '',
-      `<p><strong>OFFICIAL TRACKLISTING</strong></p>`,
-      `<ol>${olItems}</ol>`,
-      `<p><strong>THE STANDARD PAYLOAD</strong></p>`,
-      `<ul>`,
-      `<li><strong>Universal High-Quality Audio:</strong> High-fidelity 320 kbps MP3 masters for all ${playable.length} tracks with embedded cover artwork and metadata.</li>`,
-      `<li><strong>The Master Booklet:</strong> Complete digital lyric and story archivist booklet.</li>`,
-      `<li><strong>Gallery Art:</strong> High-resolution 4K digital cover art.</li>`,
-      `<li><strong>Delivery:</strong> Packaged in a standard, easily extractable ZIP archive. (Also available to stream free anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">The Listening Room</a>.)</li>`,
-      `</ul>`,
-      `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
-      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license.</em></p>`
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    out.push({
-      id: `preview-std-${album.slug}`,
-      slug: `${album.slug}-standard-digital-archive`,
-      name: `${album.title} — Standard Digital Archive`,
-      department: 'music',
-      boutique: artistSlug,
-      productType: 'albums-digital',
-      badgeLabel: 'Digital Album',
-      descriptionHtml: stdDescHtml,
+      productType: 'albums',
+      badgeLabel: 'MP3 & WAV Album',
+      descriptionHtml: unifiedDescHtml,
       available: true,
       minPrice: 8,
+      maxPrice: 15,
       currency: 'USD',
       primaryImage: artworkUrl,
       variants: [
         {
           id: `var-std-${album.slug}`,
-          name: '320 kbps High-Quality MP3 + 4K Art + Booklet (.zip)',
+          name: 'Standard Digital Edition (320 kbps MP3 + Booklet + 4K Art)',
           available: true,
           price: 8,
           currency: 'USD'
+        },
+        {
+          id: `var-wav-${album.slug}`,
+          name: 'Lossless Studio Master Vault (.wav + Booklet + 4K Art)',
+          available: true,
+          price: 15,
+          currency: 'USD'
         }
       ],
-      collections: [artistSlug, 'albums', 'albums-digital'],
+      collections: [artistSlug, 'albums'],
       isSampleBlueprint: true
     });
   }
@@ -380,15 +345,25 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
  * Curated Multi-Album Era & Rock Opera Bundles (preserving Michael's exact
  * "Freedom Era" and Apex "Cold War" Subsidy copywriting + multi-book rock operas!).
  */
-function buildEraBundles() {
+function buildEraBundles(completeAlbumSlugs) {
   const bundleSpecs = [
     {
       slug: 'the-freedom-era-collection',
       boutique: 'the-stardust-engine',
       artistName: 'The Stardust Engine',
       title: 'The "Freedom Era" Collection (5-Album Vault Bundle)',
+      requiredAlbumSlugs: [
+        '1995-the-warehouse-tapes',
+        '1996-ad-astra-single',
+        '1997-hard-reset',
+        '1997-forger-nation-war-chest',
+        '2001-midnight-drivers'
+      ],
       wavPrice: 45,
+      wavCompareAt: 75,
       stdPrice: 25,
+      stdCompareAt: 40,
+      savingsPct: 38,
       image: `${CDN_ORIGIN}/engine-room-records/artists/the-stardust-engine/1997-hard-reset/album-art.jpg`,
       lead: 'The sound of absolute independence. After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 tracks total).',
       subsidy:
@@ -406,8 +381,12 @@ function buildEraBundles() {
       boutique: 'the-stardust-engine',
       artistName: 'The Stardust Engine',
       title: 'The Apex "Cold War" Collection (3-Album Vault Bundle)',
+      requiredAlbumSlugs: ['1987-electric-color', '1989-neon-hearts', '1990-live-in-chicago'],
       wavPrice: 32,
+      wavCompareAt: 45,
       stdPrice: 18,
+      stdCompareAt: 24,
+      savingsPct: 28,
       image: `${CDN_ORIGIN}/engine-room-records/artists/the-stardust-engine/1987-electric-color/album-art.jpg`,
       lead: 'The complete corporate years (1987–1990). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 tracks total).',
       subsidy:
@@ -423,8 +402,12 @@ function buildEraBundles() {
       boutique: 'the-paper-wall',
       artistName: 'The Paper Wall',
       title: 'Static & Silence — Complete Two-Book Rock Opera Bundle',
+      requiredAlbumSlugs: ['2001-static-and-silence-book-1', '2001-static-and-silence-book-2'],
       wavPrice: 24,
+      wavCompareAt: 30,
       stdPrice: 13,
+      stdCompareAt: 16,
+      savingsPct: 20,
       image: `${CDN_ORIGIN}/engine-room-records/artists/the-paper-wall/2001-static-and-silence-book-1/album-art.jpg`,
       lead: 'Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West & Book 2: Sanctuary in the Sky) in one unified collector archive.',
       subsidy: 'Complete multi-act narrative booklet and 4K cover sleeves included.',
@@ -438,8 +421,12 @@ function buildEraBundles() {
       boutique: 'the-paper-wall',
       artistName: 'The Paper Wall',
       title: 'The Eleventh Child — Complete Two-Book Rock Opera Bundle',
+      requiredAlbumSlugs: ['2003-eleventh-child-book-1', '2003-eleventh-child-book-2'],
       wavPrice: 24,
+      wavCompareAt: 30,
       stdPrice: 13,
+      stdCompareAt: 16,
+      savingsPct: 20,
       image: `${CDN_ORIGIN}/engine-room-records/artists/the-paper-wall/2003-eleventh-child-book-1/album-art.jpg`,
       lead: 'Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash & Book 2: System.Restore) paired with complete digital librettos.',
       subsidy: 'Complete multi-act narrative booklet and 4K cover sleeves included.',
@@ -453,18 +440,31 @@ function buildEraBundles() {
       boutique: 'firelight',
       artistName: 'Firelight',
       title: 'The Silver Gauntlet of Aethel — Complete Trilogy Score Bundle',
+      requiredAlbumSlugs: [
+        '2017-silver-gauntlet-of-aethel-book-i',
+        '2017-silver-gauntlet-of-aethel-book-ii',
+        '2017-silver-gauntlet-of-aethel-book-iii'
+      ],
       wavPrice: 32,
+      wavCompareAt: 45,
       stdPrice: 18,
+      stdCompareAt: 24,
+      savingsPct: 28,
       image: `${CDN_ORIGIN}/engine-room-records/artists/firelight/2017-silver-gauntlet-of-aethel/album-art.jpg`,
       lead: 'Every recorded symphonic fantasy rock movement from Firelight’s Twin-Suns saga bundled with 4K trilogy cover art and lore notes.',
       subsidy: 'Direct-to-fan collector bundle across the Aethel recordings.',
       albums: [
-        'The Silver Gauntlet of Aethel (1987 Original Suite & 2017 Symphonic Editions)'
+        'The Silver Gauntlet of Aethel (Book I, Book II & Book III Symphonic Editions)'
       ]
     }
   ];
 
-  return bundleSpecs.map((b) => {
+  // Never include any bundle unless 100% of its constituent albums are audio-complete!
+  const completeBundles = bundleSpecs.filter((b) =>
+    (b.requiredAlbumSlugs || []).every((reqSlug) => completeAlbumSlugs.has(reqSlug))
+  );
+
+  return completeBundles.map((b) => {
     const olHtml = b.albums.map((a) => `<li><strong>${escapeHtml(a)}</strong></li>`).join('');
     const descHtml = [
       `<p><strong>Engine Room Records: Multi-Album Collector Bundle</strong></p>`,
@@ -474,8 +474,8 @@ function buildEraBundles() {
       `<ol>${olHtml}</ol>`,
       `<p><strong>CHOOSE YOUR ARCHIVE FORMAT</strong></p>`,
       `<ul>`,
-      `<li><strong>Studio Master Vault (.wav) — $${b.wavPrice}.00:</strong> Uncompressed studio WAV masters + digital booklets + 4K cover art.</li>`,
-      `<li><strong>Standard Digital Bundle — $${b.stdPrice}.00:</strong> High-fidelity 320 kbps MP3 archives + digital booklets + 4K cover art.</li>`,
+      `<li><strong>Standard Digital Bundle ($${b.stdPrice}.00):</strong> High-fidelity 320 kbps MP3 archives + digital booklets + 4K cover art.</li>`,
+      `<li><strong>Studio Master Vault (.wav) ($${b.wavPrice}.00):</strong> Uncompressed studio WAV masters + digital booklets + 4K cover art.</li>`,
       `</ul>`,
       `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
       `<p><em><strong>In-Universe:</strong> ${escapeHtml(b.artistName)} is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>`
@@ -493,21 +493,24 @@ function buildEraBundles() {
       available: true,
       minPrice: b.stdPrice,
       maxPrice: b.wavPrice,
+      compareAtMin: b.stdCompareAt,
+      compareAtMax: b.wavCompareAt,
+      savingsPct: b.savingsPct,
       currency: 'USD',
       primaryImage: b.image,
       variants: [
         {
-          id: `var-bundle-wav-${b.slug}`,
-          name: `Lossless Studio Master (.wav) Bundle — $${b.wavPrice}.00`,
+          id: `var-bundle-std-${b.slug}`,
+          name: 'Standard Digital Bundle (320 kbps MP3 + Booklets + 4K Art)',
           available: true,
-          price: b.wavPrice,
+          price: b.stdPrice,
           currency: 'USD'
         },
         {
-          id: `var-bundle-std-${b.slug}`,
-          name: `Standard Digital (320 kbps MP3) Bundle — $${b.stdPrice}.00`,
+          id: `var-bundle-wav-${b.slug}`,
+          name: 'Lossless Studio Master Bundle (.wav + Booklets + 4K Art)',
           available: true,
-          price: b.stdPrice,
+          price: b.wavPrice,
           currency: 'USD'
         }
       ],
@@ -714,11 +717,29 @@ function buildPhysicalMerchForBoutiques() {
  */
 export function buildPreviewShowcaseCatalog(errAlbums = []) {
   const validBoutiqueSlugs = new Set(BOUTIQUES.map((b) => b.slug));
-  const eraBundles = buildEraBundles();
   const albumProducts = buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs);
+  const completeAlbumSlugs = new Set(
+    errAlbums
+      .filter((a) => Array.isArray(a.tracks) && a.tracks.length > 0 && a.tracks.every((t) => Boolean(t.isPlayable)))
+      .map((a) => String(a.slug || ''))
+  );
+  const eraBundles = buildEraBundles(completeAlbumSlugs);
   const podMerch = buildPhysicalMerchForBoutiques();
 
-  // Interleave flagship merch + bundles + albums cleanly so the "All" shelf
-  // showcases physical gear and music side by side right away!
-  return [...podMerch, ...eraBundles, ...albumProducts];
+  const shirts = podMerch.filter((p) => p.productType === 'shirts');
+  const pads = podMerch.filter((p) => p.productType === 'mousepads');
+  const cases = podMerch.filter((p) => p.productType === 'phone-cases');
+  const stickers = podMerch.filter((p) => p.productType === 'stickers');
+
+  // Round-robin interleave across categories so "Sort: Featured" showcases a
+  // vibrant department-store mix across bands, worlds, apparel, desk gear, & albums!
+  const buckets = [eraBundles, shirts, albumProducts, pads, cases, stickers];
+  const maxLen = Math.max(...buckets.map((b) => b.length));
+  const interleaved = [];
+  for (let i = 0; i < maxLen; i++) {
+    for (const bucket of buckets) {
+      if (i < bucket.length) interleaved.push(bucket[i]);
+    }
+  }
+  return interleaved;
 }

@@ -2,27 +2,28 @@
  * @license MIT
  * ============================================================================
  * READ-ALONG TEACHING OVERVIEW: subdomains/store/src/storefront-app.js
- * Property: https://store.raggiesoft.com (9-Locale, 17-Boutique Storefront)
+ * Property: https://store.raggiesoft.com (9-Locale Retail Storefront & 17 Boutiques)
  * ============================================================================
  * WHAT THIS FILE IS:
- *   The zero-dependency Vanilla ES2022 browser controller for `store.raggiesoft.com`:
- *     1. 9-Language Live Sync (`rs_valdaura_locale` cookie + `rs:locale-change`):
+ *   The zero-dependency Vanilla ES2022 browser controller for `store.raggiesoft.com`,
+ *   modeled on modern retail e-commerce homepages (Amazon, Target, Walmart):
+ *     1. Storewide Omnibox Search & Quick Department Sub-Bar:
+ *        Instant keyword search across all 40+ albums, 17 brands, apparel,
+ *        desk mats, iPhone cases, and stickers, plus 1-click department jumps.
+ *     2. Merchandised Retail Home Page (`viewMode === 'home'`):
+ *        - 4-Slide Widescreen Hero Spotlight Carousel with floating product cards
+ *        - 4-Up Amazon-Style Bento Merchandising Quad Cards (2x2 photo grids)
+ *        - 7 Target/Walmart Circular Photo "Shop by Category" Medallions
+ *        - 5 Curated Horizontal Scrollable Product & Brand Swimlanes (`‹` / `›`)
+ *        - 4-Column Merchant-of-Record & Quality Trust Strip
+ *     3. 17 Custom-Branded Artist & Universe Boutiques:
+ *        Entering any band, book saga, or game store swaps the sticky site
+ *        header to that property's official transparent emblem, nameplate,
+ *        accent theme color, and widescreen hero banner.
+ *     4. 9-Language Live Network Flag Sync (`rs:locale-change`):
  *        Clicking any flag in the top RaggieSoft Network Bar translates the
- *        entire storefront, header, boutiques, filters, modal, support view,
- *        and Shopping Bag drawer instantaneously without losing state!
- *     2. Branded Artist & Universe Boutique Headers (17 Sub-Stores):
- *        Entering any band, book saga, or game boutique swaps the top site
- *        header to that property's official transparent emblem, title, and
- *        accent color—making it feel like that artist or saga's own store!
- *     3. Multi-Dimensional Navigation:
- *        Supports `Store -> Department -> Boutique -> Merchandise Type` drill-down
- *        AND cross-cutting `Collections` (`Albums .wav`, `Digital Albums`,
- *        `Era Bundles`, `Crew Tees`, `Desk Mousepads`, `iPhone Cases`, `Stickers`).
- *     4. Dual Shopping Bag (Preview Review Bag + Live Fourthwall Cart API):
- *        Lets you test variant selection (shirt sizes, iPhone models, mat sizes,
- *        WAV vs Digital) and bag totals in `?preview=1` Showcase Mode, while
- *        seamlessly switching to Fourthwall's live `/api/fourthwall/carts` API
- *        for published Fourthwall items.
+ *        entire retail homepage, search bar, shelves, boutiques, modal, and
+ *        Shopping Bag instantaneously without losing state!
  * ============================================================================
  */
 
@@ -60,26 +61,36 @@
     boutiqueMap[b.slug] = b;
   });
 
+  const hasInitialBoutique = Boolean(cfg.initialBoutique && cfg.initialBoutique !== 'all');
+
   const state = {
     locale: cfg.defaultLocale || 'en-us',
     isPreviewUnlocked: Boolean(cfg.publicLive),
     catalogSource:
       Array.isArray(cfg.initialProducts) && cfg.initialProducts.length > 0 ? 'live' : 'showcase',
+    viewMode: hasInitialBoutique ? 'catalog' : 'home', // 'home' | 'brands' | 'catalog'
     activeDepartment: cfg.initialDepartment || 'all',
     activeBoutique: cfg.initialBoutique || 'all',
     activeType: cfg.initialType || 'all',
+    under10Only: false,
+    searchQuery: '',
+    sortBy: 'featured', // 'featured' | 'price-asc' | 'price-desc' | 'name-asc'
+    heroSlideIndex: 0,
+    heroPaused: false,
     liveProducts: Array.isArray(cfg.initialProducts) ? cfg.initialProducts.slice() : [],
     showcaseProducts: Array.isArray(cfg.showcaseCatalog) ? cfg.showcaseCatalog.slice() : [],
     selectedProduct: null,
     selectedVariantId: '',
     liveCart: null,
     previewBag: [],
-    cartBusy: false,
-    syncStatusText: ''
+    cartBusy: false
   };
 
+  let heroTimerId = null;
+
   function t(key) {
-    const dict = (cfg.locales && cfg.locales[state.locale]) || (cfg.locales && cfg.locales['en-us']) || {};
+    const dict =
+      (cfg.locales && cfg.locales[state.locale]) || (cfg.locales && cfg.locales['en-us']) || {};
     const fallback = (cfg.locales && cfg.locales['en-us']) || {};
     return dict[key] != null ? dict[key] : fallback[key] != null ? fallback[key] : key;
   }
@@ -166,20 +177,24 @@
   function readRouteFiltersFromUrl() {
     try {
       const params = new URLSearchParams(window.location.search || '');
+      const qView = (params.get('view') || '').toLowerCase();
       const qB = (params.get('boutique') || '').toLowerCase();
       const qD = (params.get('dept') || '').toLowerCase();
       const qT = (params.get('type') || '').toLowerCase();
+      const qSearch = (params.get('q') || '').trim();
+      const qUnder10 = params.get('under10') === '1';
 
-      if (qB && (qB === 'all' || boutiqueMap[qB])) {
+      if (qB && boutiqueMap[qB]) {
         state.activeBoutique = qB;
+        state.viewMode = 'catalog';
       }
-      if (qD && ['all', 'music', 'worlds', 'games-and-studio'].includes(qD)) {
+      if (qD && ['music', 'worlds', 'games-and-studio'].includes(qD)) {
         state.activeDepartment = qD;
+        if (qView !== 'brands') state.viewMode = 'catalog';
       }
       if (
         qT &&
         [
-          'all',
           'albums',
           'albums-wav',
           'albums-digital',
@@ -187,10 +202,25 @@
           'shirts',
           'mousepads',
           'phone-cases',
-          'stickers'
+          'stickers',
+          'desk-tech'
         ].includes(qT)
       ) {
         state.activeType = qT;
+        state.viewMode = 'catalog';
+      }
+      if (qUnder10) {
+        state.under10Only = true;
+        state.viewMode = 'catalog';
+      }
+      if (qSearch) {
+        state.searchQuery = qSearch;
+        state.viewMode = 'catalog';
+      }
+      if (qView === 'brands') {
+        state.viewMode = 'brands';
+      } else if (qView === 'catalog') {
+        state.viewMode = 'catalog';
       }
     } catch {
       // Ignore URL parse issues
@@ -203,25 +233,52 @@
       if (/^\/boutique\/[^/]+\/?$/i.test(u.pathname)) {
         u.pathname = '/';
       }
-      if (state.activeBoutique && state.activeBoutique !== 'all') {
-        u.searchParams.set('boutique', state.activeBoutique);
-      } else {
-        u.searchParams.delete('boutique');
-      }
-      if (state.activeDepartment && state.activeDepartment !== 'all' && state.activeBoutique === 'all') {
-        u.searchParams.set('dept', state.activeDepartment);
-      } else {
-        u.searchParams.delete('dept');
-      }
-      if (state.activeType && state.activeType !== 'all') {
-        u.searchParams.set('type', state.activeType);
-      } else {
-        u.searchParams.delete('type');
+      u.searchParams.delete('view');
+      u.searchParams.delete('boutique');
+      u.searchParams.delete('dept');
+      u.searchParams.delete('type');
+      u.searchParams.delete('under10');
+      u.searchParams.delete('q');
+
+      if (state.viewMode === 'brands') {
+        u.searchParams.set('view', 'brands');
+        if (state.activeDepartment !== 'all') u.searchParams.set('dept', state.activeDepartment);
+      } else if (state.viewMode === 'catalog') {
+        if (state.activeBoutique !== 'all') {
+          u.searchParams.set('boutique', state.activeBoutique);
+        } else if (state.activeDepartment !== 'all') {
+          u.searchParams.set('dept', state.activeDepartment);
+        }
+        if (state.activeType !== 'all') u.searchParams.set('type', state.activeType);
+        if (state.under10Only) u.searchParams.set('under10', '1');
+        if (state.searchQuery) u.searchParams.set('q', state.searchQuery);
+        if (
+          state.activeBoutique === 'all' &&
+          state.activeDepartment === 'all' &&
+          state.activeType === 'all' &&
+          !state.under10Only &&
+          !state.searchQuery
+        ) {
+          u.searchParams.set('view', 'catalog');
+        }
       }
       window.history.replaceState({}, '', u.pathname + (u.search ? u.search : ''));
     } catch {
       // Ignore history API limits
     }
+  }
+
+  function resetToRetailHome() {
+    state.viewMode = 'home';
+    state.activeBoutique = 'all';
+    state.activeDepartment = 'all';
+    state.activeType = 'all';
+    state.under10Only = false;
+    state.searchQuery = '';
+    state.sortBy = 'featured';
+    pushUrlFilterState();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function updateBrandedHeaderChrome() {
@@ -232,9 +289,10 @@
     const subEl = document.getElementById('site-brand-sub');
     const backBtn = document.getElementById('header-back-all-stores');
 
-    const activeB = state.isPreviewUnlocked && state.activeBoutique !== 'all'
-      ? boutiqueMap[state.activeBoutique]
-      : null;
+    const activeB =
+      state.isPreviewUnlocked && state.viewMode === 'catalog' && state.activeBoutique !== 'all'
+        ? boutiqueMap[state.activeBoutique]
+        : null;
 
     if (activeB) {
       document.documentElement.style.setProperty('--boutique-accent', activeB.accentHex || '#3b82f6');
@@ -261,12 +319,15 @@
       if (logoImgEl) logoImgEl.hidden = true;
       if (titleEl) titleEl.textContent = t('brandTitle');
       if (subEl) subEl.hidden = true;
-      if (backBtn) backBtn.hidden = true;
+      if (backBtn) {
+        backBtn.textContent = t('backToAllStores');
+        backBtn.hidden = !(state.isPreviewUnlocked && state.viewMode !== 'home');
+      }
     }
   }
 
   /* --------------------------------------------------------------------------
-   * 3. MOBILE MENU & PREVIEW UNLOCK
+   * 3. MOBILE MENU, HERO CAROUSEL TIMER & PREVIEW UNLOCK
    * -------------------------------------------------------------------------- */
   function initMobileHeader() {
     const toggleBtn = document.querySelector('[data-rs-mobile-toggle]');
@@ -300,6 +361,23 @@
         toggleBtn.focus();
       }
     });
+  }
+
+  function syncHeroAutoTimer() {
+    if (heroTimerId) {
+      clearInterval(heroTimerId);
+      heroTimerId = null;
+    }
+    if (!state.isPreviewUnlocked || state.viewMode !== 'home' || state.heroPaused) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    heroTimerId = setInterval(function () {
+      if (state.viewMode !== 'home' || state.heroPaused || document.hidden) return;
+      const carouselEl = document.querySelector('.retail-hero-carousel');
+      if (carouselEl && carouselEl.matches(':hover, :focus-within')) return;
+      state.heroSlideIndex = (state.heroSlideIndex + 1) % 4;
+      renderHeroCarouselInPlace();
+    }, 7500);
   }
 
   function resolvePreviewUnlockState() {
@@ -364,9 +442,11 @@
 
     let productType = 'shirts';
     if (combined.includes('bundle') || combined.includes('collection')) productType = 'bundles';
-    else if (combined.includes('.wav') || combined.includes('studio master')) productType = 'albums-wav';
+    else if (combined.includes('.wav') || combined.includes('studio master'))
+      productType = 'albums-wav';
     else if (combined.includes('digital')) productType = 'albums-digital';
-    else if (combined.includes('mousepad') || combined.includes('desk mat')) productType = 'mousepads';
+    else if (combined.includes('mousepad') || combined.includes('desk mat'))
+      productType = 'mousepads';
     else if (combined.includes('case') || combined.includes('shell')) productType = 'phone-cases';
     else if (combined.includes('sticker')) productType = 'stickers';
 
@@ -439,9 +519,8 @@
       if (activeOnly.length > 0) {
         state.catalogSource = 'live';
       }
-      state.syncStatusText = 'Fourthwall API: ' + activeOnly.length;
     } catch {
-      state.syncStatusText = '';
+      // Keep current catalog pool on offline/error
     }
     renderAll();
   }
@@ -621,34 +700,83 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 5. MULTI-DIMENSIONAL FILTERING & RENDERING
+   * 5. CATALOG QUERIES, SORTING & RETAIL PRODUCT CARD RENDERER
    * -------------------------------------------------------------------------- */
   function getActivePool() {
     return state.catalogSource === 'showcase' ? state.showcaseProducts : state.liveProducts;
+  }
+
+  function findProductById(prodId) {
+    if (!prodId) return null;
+    const pool = getActivePool();
+    for (let i = 0; i < pool.length; i++) {
+      if (pool[i].id === prodId || pool[i].slug === prodId) return pool[i];
+    }
+    return null;
   }
 
   function matchesTypeFilter(prod, typeSlug) {
     if (!typeSlug || typeSlug === 'all') return true;
     if (typeSlug === 'albums') {
       return (
+        prod.productType === 'albums' ||
         prod.productType === 'albums-wav' ||
-        prod.productType === 'albums-digital' ||
-        prod.productType === 'bundles'
+        prod.productType === 'albums-digital'
       );
+    }
+    if (typeSlug === 'desk-tech') {
+      return prod.productType === 'mousepads' || prod.productType === 'phone-cases';
     }
     return prod.productType === typeSlug;
   }
 
   function getFilteredProducts() {
     const pool = getActivePool();
-    return pool.filter(function (p) {
+    const q = state.searchQuery.trim().toLowerCase();
+
+    const filtered = pool.filter(function (p) {
       if (state.activeBoutique !== 'all') {
         if (p.boutique !== state.activeBoutique) return false;
       } else if (state.activeDepartment !== 'all') {
         if (p.department !== state.activeDepartment) return false;
       }
-      return matchesTypeFilter(p, state.activeType);
+      if (state.under10Only && Number(p.minPrice || 0) >= 10) {
+        return false;
+      }
+      if (!matchesTypeFilter(p, state.activeType)) return false;
+
+      if (q) {
+        const bInfo = boutiqueMap[p.boutique];
+        const hay = (
+          p.name +
+          ' ' +
+          (bInfo ? bInfo.name + ' ' + bInfo.tagline : '') +
+          ' ' +
+          (p.badgeLabel || '') +
+          ' ' +
+          (p.productType || '')
+        ).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
+
+    if (state.sortBy === 'price-asc') {
+      return filtered.slice().sort(function (a, b) {
+        return Number(a.minPrice || 0) - Number(b.minPrice || 0);
+      });
+    }
+    if (state.sortBy === 'price-desc') {
+      return filtered.slice().sort(function (a, b) {
+        return Number(b.minPrice || 0) - Number(a.minPrice || 0);
+      });
+    }
+    if (state.sortBy === 'name-asc') {
+      return filtered.slice().sort(function (a, b) {
+        return String(a.name).localeCompare(String(b.name));
+      });
+    }
+    return filtered;
   }
 
   function getDepartmentLabel(dept) {
@@ -662,78 +790,911 @@
     return [
       { slug: 'all', label: t('typeAll') },
       { slug: 'albums', label: t('typeAlbumsAll') },
-      { slug: 'albums-wav', label: t('typeAlbumsWav') },
-      { slug: 'albums-digital', label: t('typeAlbumsDigital') },
       { slug: 'bundles', label: t('typeBundles') },
       { slug: 'shirts', label: t('typeShirts') },
       { slug: 'mousepads', label: t('typeMousepads') },
       { slug: 'phone-cases', label: t('typePhoneCases') },
-      { slug: 'stickers', label: t('typeStickers') }
+      { slug: 'stickers', label: t('typeStickers') },
+      { slug: 'desk-tech', label: t('typeDeskTech') }
     ];
   }
 
-  function renderAll() {
-    applyLocaleToDocumentChrome();
-    updateBrandedHeaderChrome();
-    renderStorefrontCatalog();
-    updateBagBadge();
+  function renderRetailProductCard(prod, hideBoutiqueKicker) {
+    const bInfo = boutiqueMap[prod.boutique];
+    const firstVar = (prod.variants && prod.variants[0]) || null;
+    const priceLabel =
+      prod.maxPrice && prod.maxPrice > prod.minPrice
+        ? formatMoney(prod.minPrice, prod.currency) +
+          ' – ' +
+          formatMoney(prod.maxPrice, prod.currency)
+        : formatMoney(prod.minPrice, prod.currency);
+
+    const compareHtml = prod.compareAtMax
+      ? '<span class="price-compare-strike">' +
+        esc(formatMoney(prod.compareAtMax, prod.currency)) +
+        '</span>'
+      : '';
+
+    const dealBadgeHtml = prod.savingsPct
+      ? '<span class="product-deal-badge">' +
+        esc(t('saveBadgePrefix') + ' ' + prod.savingsPct + '%') +
+        '</span>'
+      : '';
+
+    return (
+      '<article class="product-card">' +
+      '<div class="product-media">' +
+      (prod.primaryImage
+        ? '<img src="' +
+          esc(prod.primaryImage) +
+          '" alt="' +
+          esc(prod.name) +
+          '" loading="lazy" style="cursor:pointer;" data-open-prod="' +
+          esc(prod.id) +
+          '" />'
+        : '') +
+      '<span class="product-tag">' +
+      esc(prod.badgeLabel || 'Official') +
+      '</span>' +
+      dealBadgeHtml +
+      '</div>' +
+      '<div class="product-body">' +
+      (bInfo && !hideBoutiqueKicker
+        ? '<button type="button" class="product-boutique-kicker" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;color:' +
+          esc(bInfo.accentHex) +
+          ';" data-select-boutique="' +
+          esc(bInfo.slug) +
+          '">' +
+          esc(bInfo.name) +
+          '</button>'
+        : '') +
+      '<h3 class="product-title" style="cursor:pointer;" data-open-prod="' +
+      esc(prod.id) +
+      '">' +
+      esc(prod.name) +
+      '</h3>' +
+      '<p class="product-price">' +
+      esc(priceLabel) +
+      compareHtml +
+      '</p>' +
+      '<div class="product-actions">' +
+      '<button type="button" class="btn" data-open-prod="' +
+      esc(prod.id) +
+      '">' +
+      esc(t('btnDetails')) +
+      '</button>' +
+      (firstVar
+        ? '<button type="button" class="btn btn-primary" data-quick-add-id="' +
+          esc(prod.id) +
+          '">' +
+          esc(t('btnAddToBag')) +
+          '</button>'
+        : '') +
+      '</div>' +
+      '</div>' +
+      '</article>'
+    );
   }
 
-  function renderStorefrontCatalog() {
-    const comingSoonEl = document.getElementById('store-coming-soon-view');
-    const liveCatalogEl = document.getElementById('store-live-catalog-view');
-    const previewRibbonEl = document.getElementById('store-preview-ribbon');
-    const bagButtons = document.querySelectorAll('[data-open-bag]');
-
-    // Support route does not have `#dynamic-catalog-mount`
-    if (!comingSoonEl && !liveCatalogEl) {
-      if (previewRibbonEl) previewRibbonEl.hidden = !state.isPreviewUnlocked || Boolean(cfg.publicLive);
-      bagButtons.forEach(function (b) {
-        b.hidden = !state.isPreviewUnlocked;
-      });
-      return;
-    }
+  /* --------------------------------------------------------------------------
+   * 6. RETAIL SUB-BAR (OMNIBOX SEARCH + QUICK DEPARTMENT STRIP)
+   * -------------------------------------------------------------------------- */
+  function renderRetailSubbar() {
+    const subbarEl = document.getElementById('store-retail-subbar');
+    if (!subbarEl) return;
 
     if (!state.isPreviewUnlocked) {
-      comingSoonEl.hidden = false;
-      liveCatalogEl.hidden = true;
-      if (previewRibbonEl) previewRibbonEl.hidden = true;
-      bagButtons.forEach(function (b) {
-        b.hidden = true;
-      });
+      subbarEl.hidden = true;
       return;
     }
+    subbarEl.hidden = false;
 
-    comingSoonEl.hidden = true;
-    liveCatalogEl.hidden = false;
-    bagButtons.forEach(function (b) {
-      b.hidden = false;
-    });
+    const isHome = state.viewMode === 'home';
+    const isDeals =
+      state.viewMode === 'catalog' && state.activeType === 'bundles' && !state.under10Only;
+    const isUnder10 = state.viewMode === 'catalog' && state.under10Only;
+    const isBrands = state.viewMode === 'brands';
+    const isAllItems =
+      state.viewMode === 'catalog' &&
+      state.activeBoutique === 'all' &&
+      state.activeDepartment === 'all' &&
+      state.activeType === 'all' &&
+      !state.under10Only;
 
-    if (previewRibbonEl) {
-      previewRibbonEl.hidden = Boolean(cfg.publicLive);
-      const ribbonText = document.getElementById('preview-mode-desc');
-      if (ribbonText) {
-        ribbonText.textContent =
-          state.catalogSource === 'showcase' ? t('previewRibbonShowcase') : t('previewRibbonLiveFw');
+    subbarEl.innerHTML =
+      '<div class="retail-subbar-inner">' +
+      '<form id="retail-omnibox-form" class="omnibox-form">' +
+      '<select id="omnibox-dept-select" class="omnibox-dept-select" aria-label="Department">' +
+      '<option value="all"' +
+      (state.activeDepartment === 'all' ? ' selected' : '') +
+      '>' +
+      esc(t('deptAll')) +
+      '</option>' +
+      '<option value="music"' +
+      (state.activeDepartment === 'music' ? ' selected' : '') +
+      '>' +
+      esc(t('deptMusic')) +
+      '</option>' +
+      '<option value="worlds"' +
+      (state.activeDepartment === 'worlds' ? ' selected' : '') +
+      '>' +
+      esc(t('deptWorlds')) +
+      '</option>' +
+      '<option value="games-and-studio"' +
+      (state.activeDepartment === 'games-and-studio' ? ' selected' : '') +
+      '>' +
+      esc(t('deptGames')) +
+      '</option>' +
+      '</select>' +
+      '<input id="omnibox-search-input" type="search" class="omnibox-input" value="' +
+      esc(state.searchQuery) +
+      '" placeholder="' +
+      esc(t('searchPlaceholder')) +
+      '" aria-label="' +
+      esc(t('searchPlaceholder')) +
+      '" />' +
+      '<button type="submit" class="omnibox-submit">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>' +
+      '<span>' +
+      esc(t('searchBtnLabel')) +
+      '</span>' +
+      '</button>' +
+      '</form>' +
+      '<nav class="retail-dept-strip" aria-label="Store Departments">' +
+      '<button type="button" class="dept-strip-btn' +
+      (isHome ? ' is-active' : '') +
+      '" data-reset-all>' +
+      esc(t('subnavHome')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn is-deal' +
+      (isDeals ? ' is-active' : '') +
+      '" data-nav-quick="deals">' +
+      esc(t('subnavDeals')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (state.viewMode === 'catalog' &&
+      state.activeDepartment === 'music' &&
+      state.activeBoutique === 'all' &&
+      state.activeType === 'all'
+        ? ' is-active'
+        : '') +
+      '" data-select-dept="music">' +
+      esc(t('deptMusic')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (state.viewMode === 'catalog' &&
+      state.activeDepartment === 'worlds' &&
+      state.activeBoutique === 'all' &&
+      state.activeType === 'all'
+        ? ' is-active'
+        : '') +
+      '" data-select-dept="worlds">' +
+      esc(t('deptWorlds')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (state.viewMode === 'catalog' &&
+      state.activeDepartment === 'games-and-studio' &&
+      state.activeBoutique === 'all' &&
+      state.activeType === 'all'
+        ? ' is-active'
+        : '') +
+      '" data-select-dept="games-and-studio">' +
+      esc(t('deptGames')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (state.viewMode === 'catalog' && state.activeType === 'shirts' ? ' is-active' : '') +
+      '" data-nav-quick="shirts">' +
+      esc(t('typeShirts')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (state.viewMode === 'catalog' && state.activeType === 'desk-tech' ? ' is-active' : '') +
+      '" data-nav-quick="desk-tech">' +
+      esc(t('typeDeskTech')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn is-deal' +
+      (isUnder10 ? ' is-active' : '') +
+      '" data-nav-quick="under10">' +
+      esc(t('subnavUnder10')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (isBrands ? ' is-active' : '') +
+      '" data-nav-quick="brands">' +
+      esc(t('subnavBrandStores')) +
+      '</button>' +
+      '<button type="button" class="dept-strip-btn' +
+      (isAllItems ? ' is-active' : '') +
+      '" data-nav-quick="all-items">' +
+      esc(t('subnavFullCatalog')) +
+      ' (' +
+      getActivePool().length +
+      ')</button>' +
+      '</nav>' +
+      '</div>';
+  }
+
+  /* --------------------------------------------------------------------------
+   * 7. MERCHANDISED RETAIL HOME PAGE (AMAZON / TARGET / WALMART LAYOUT)
+   * -------------------------------------------------------------------------- */
+  function getHeroSlideDefinitions() {
+    const stardustB = boutiqueMap['the-stardust-engine'] || {};
+    const aethelB = boutiqueMap['silver-gauntlet-of-aethel'] || {};
+    const paperB = boutiqueMap['the-paper-wall'] || {};
+    const runeB = boutiqueMap['runebreaker'] || {};
+
+    return [
+      {
+        bgUrl: stardustB.heroUrl || '',
+        kicker: t('slide1Kicker'),
+        title: t('slide1Title'),
+        sub: t('slide1Sub'),
+        cta1Label: t('slide1Cta1'),
+        cta1Attr: 'data-select-boutique="the-stardust-engine"',
+        cta2Label: t('slide1Cta2'),
+        cta2Attr: 'data-nav-quick="deals"',
+        productIds: [
+          'preview-bundle-the-freedom-era-collection',
+          'preview-tee-the-stardust-engine',
+          'preview-album-2011-starfield-calibration'
+        ]
+      },
+      {
+        bgUrl: aethelB.heroUrl || '',
+        kicker: t('slide2Kicker'),
+        title: t('slide2Title'),
+        sub: t('slide2Sub'),
+        cta1Label: t('slide2Cta1'),
+        cta1Attr: 'data-nav-type="mousepads"',
+        cta2Label: t('slide2Cta2'),
+        cta2Attr: 'data-select-boutique="silver-gauntlet-of-aethel"',
+        productIds: [
+          'preview-pad-silver-gauntlet-of-aethel',
+          'preview-pad-cedar-run',
+          'preview-tee-silver-gauntlet-of-aethel'
+        ]
+      },
+      {
+        bgUrl: paperB.heroUrl || '',
+        kicker: t('slide3Kicker'),
+        title: t('slide3Title'),
+        sub: t('slide3Sub'),
+        cta1Label: t('slide3Cta1'),
+        cta1Attr: 'data-nav-quick="deals"',
+        cta2Label: t('slide3Cta2'),
+        cta2Attr: 'data-select-boutique="the-paper-wall"',
+        productIds: [
+          'preview-bundle-static-and-silence-complete-opera-bundle',
+          'preview-bundle-eleventh-child-complete-opera-bundle',
+          'preview-bundle-the-apex-cold-war-collection'
+        ]
+      },
+      {
+        bgUrl: runeB.heroUrl || '',
+        kicker: t('slide4Kicker'),
+        title: t('slide4Title'),
+        sub: t('slide4Sub'),
+        cta1Label: t('slide4Cta1'),
+        cta1Attr: 'data-select-dept="games-and-studio"',
+        cta2Label: t('slide4Cta2'),
+        cta2Attr: 'data-nav-quick="under10"',
+        productIds: [
+          'preview-tee-runebreaker',
+          'preview-album-1992-runebreaker-ost',
+          'preview-pad-storetrainer'
+        ]
       }
-      const toggleModeBtn = document.getElementById('preview-toggle-source-btn');
-      if (toggleModeBtn) {
-        toggleModeBtn.textContent =
-          state.catalogSource === 'showcase' ? t('btnShowLiveFw') : t('btnShowShowcase');
+    ];
+  }
+
+  function buildHeroCarouselHtml() {
+    const slides = getHeroSlideDefinitions();
+    const idx = ((state.heroSlideIndex % slides.length) + slides.length) % slides.length;
+    const s = slides[idx];
+
+    const trioHtml = s.productIds
+      .map(function (pid) {
+        const p = findProductById(pid);
+        if (!p) return '';
+        return (
+          '<button type="button" class="hero-float-card" data-open-prod="' +
+          esc(p.id) +
+          '">' +
+          '<img src="' +
+          esc(p.primaryImage) +
+          '" alt="' +
+          esc(p.name) +
+          '" />' +
+          '<span class="hero-float-name">' +
+          esc(p.name) +
+          '</span>' +
+          '<span class="hero-float-price">' +
+          esc(formatMoney(p.minPrice, p.currency)) +
+          '</span>' +
+          '</button>'
+        );
+      })
+      .filter(Boolean)
+      .join('');
+
+    const dotsHtml = slides
+      .map(function (_, i) {
+        return (
+          '<button type="button" class="hero-dot-btn" data-hero-dot="' +
+          i +
+          '" aria-current="' +
+          (i === idx ? 'true' : 'false') +
+          '" aria-label="Slide ' +
+          (i + 1) +
+          '"></button>'
+        );
+      })
+      .join('');
+
+    return (
+      '<section class="retail-hero-carousel" aria-label="Featured Storefront Promotions">' +
+      '<div class="retail-hero-bg" style="background-image:url(\'' +
+      esc(s.bgUrl) +
+      '\');"></div>' +
+      '<div class="retail-hero-scrim"></div>' +
+      '<div class="retail-hero-grid">' +
+      '<div>' +
+      '<span class="retail-hero-kicker">' +
+      esc(s.kicker) +
+      '</span>' +
+      '<h1 class="retail-hero-headline">' +
+      esc(s.title) +
+      '</h1>' +
+      '<p class="retail-hero-sub">' +
+      esc(s.sub) +
+      '</p>' +
+      '<div class="btn-row">' +
+      '<button type="button" class="btn btn-primary" style="background:#f59e0b;border-color:#f59e0b;color:#0f172a;font-weight:800;" ' +
+      s.cta1Attr +
+      '>' +
+      esc(s.cta1Label) +
+      '</button>' +
+      '<button type="button" class="btn" style="background:rgba(15,23,42,0.85);color:#f8fafc;border-color:#475569;" ' +
+      s.cta2Attr +
+      '>' +
+      esc(s.cta2Label) +
+      '</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="hero-showcase-trio">' +
+      trioHtml +
+      '</div>' +
+      '</div>' +
+      '<div class="retail-hero-controls">' +
+      '<div class="hero-dots-bar">' +
+      dotsHtml +
+      '</div>' +
+      '<div class="hero-arrow-group">' +
+      '<button type="button" class="hero-arrow-btn" data-hero-step="-1" aria-label="Previous Promotion">&lsaquo;</button>' +
+      '<button type="button" class="hero-arrow-btn" data-hero-step="1" aria-label="Next Promotion">&rsaquo;</button>' +
+      '</div>' +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderHeroCarouselInPlace() {
+    const wrap = document.getElementById('retail-hero-slot');
+    if (wrap) wrap.innerHTML = buildHeroCarouselHtml();
+  }
+
+  function pickProductsByIds(idList, fallbackFilterFn, maxCount) {
+    const picked = [];
+    const seen = {};
+    for (let i = 0; i < idList.length; i++) {
+      const found = findProductById(idList[i]);
+      if (found && !seen[found.id]) {
+        seen[found.id] = true;
+        picked.push(found);
       }
     }
+    if (fallbackFilterFn && picked.length < maxCount) {
+      const pool = getActivePool();
+      for (let j = 0; j < pool.length && picked.length < maxCount; j++) {
+        if (!seen[pool[j].id] && fallbackFilterFn(pool[j])) {
+          seen[pool[j].id] = true;
+          picked.push(pool[j]);
+        }
+      }
+    }
+    return picked.slice(0, maxCount);
+  }
 
-    const heroMount = document.getElementById('dynamic-hero-mount');
-    const mount = document.getElementById('dynamic-catalog-mount');
-    if (!mount || !heroMount) return;
+  function renderBentoQuadGridHtml() {
+    const quads = [
+      {
+        title: t('quad1Title'),
+        ctaLabel: t('quad1Link'),
+        ctaAttr: 'data-nav-quick="deals"',
+        tiles: [
+          { id: 'preview-bundle-the-freedom-era-collection', label: 'Freedom Era (5 Albums)' },
+          { id: 'preview-bundle-the-apex-cold-war-collection', label: 'Apex Cold War (3 Albums)' },
+          {
+            id: 'preview-bundle-static-and-silence-complete-opera-bundle',
+            label: 'Static & Silence Opera'
+          },
+          {
+            id: 'preview-bundle-eleventh-child-complete-opera-bundle',
+            label: 'The Eleventh Child Opera'
+          }
+        ]
+      },
+      {
+        title: t('quad2Title'),
+        ctaLabel: t('quad2Link'),
+        ctaAttr: 'data-nav-quick="shirts"',
+        tiles: [
+          { id: 'preview-tee-the-stardust-engine', label: 'The Stardust Engine' },
+          { id: 'preview-tee-crimson-node', label: 'Crimson Node' },
+          { id: 'preview-tee-silver-gauntlet-of-aethel', label: 'Silver Gauntlet of Aethel' },
+          { id: 'preview-tee-runebreaker', label: 'Runebreaker' }
+        ]
+      },
+      {
+        title: t('quad3Title'),
+        ctaLabel: t('quad3Link'),
+        ctaAttr: 'data-nav-quick="desk-tech"',
+        tiles: [
+          { id: 'preview-pad-silver-gauntlet-of-aethel', label: 'Aethel 31" Desk Mat' },
+          { id: 'preview-pad-cedar-run', label: 'Cedar Run Milky Way Mat' },
+          { id: 'preview-case-crimson-node', label: 'Crimson Node iPhone Case' },
+          { id: 'preview-case-project-knox', label: 'Project: KNOX iPhone Case' }
+        ]
+      },
+      {
+        title: t('quad4Title'),
+        ctaLabel: t('quad4Link'),
+        ctaAttr: 'data-nav-quick="under10"',
+        tiles: [
+          { id: 'preview-sticker-cedar-run', label: 'Cedar Run Sticker ($5)' },
+          { id: 'preview-sticker-the-stardust-engine', label: 'Stardust Sticker ($5)' },
+          { id: 'preview-album-2011-starfield-calibration', label: 'Starfield Calibration ($8+)' },
+          { id: 'preview-album-2002-crimson-node', label: 'Crimson Node ($8+)' }
+        ]
+      }
+    ];
 
+    return (
+      '<div class="bento-quad-grid">' +
+      quads
+        .map(function (q) {
+          const miniHtml = q.tiles
+            .map(function (tile) {
+              const p = findProductById(tile.id);
+              if (!p) return '';
+              return (
+                '<button type="button" class="bento-mini-tile" data-open-prod="' +
+                esc(p.id) +
+                '">' +
+                '<img src="' +
+                esc(p.primaryImage) +
+                '" alt="' +
+                esc(p.name) +
+                '" loading="lazy" />' +
+                '<span class="bento-mini-caption">' +
+                esc(tile.label) +
+                '</span>' +
+                '</button>'
+              );
+            })
+            .filter(Boolean)
+            .join('');
+
+          return (
+            '<section class="bento-quad-card">' +
+            '<h2 class="bento-quad-title">' +
+            esc(q.title) +
+            '</h2>' +
+            '<div class="bento-mini-grid">' +
+            miniHtml +
+            '</div>' +
+            '<button type="button" class="bento-quad-cta" ' +
+            q.ctaAttr +
+            '>' +
+            esc(q.ctaLabel) +
+            '</button>' +
+            '</section>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+
+  function renderCategoryMedallionsHtml() {
+    const medallions = [
+      {
+        type: 'albums',
+        label: t('typeAlbumsAll'),
+        hint: '$8 – $15',
+        prodId: 'preview-album-2011-starfield-calibration'
+      },
+      {
+        type: 'bundles',
+        label: t('typeBundles'),
+        hint: t('saveBadgePrefix') + ' 20–38%',
+        prodId: 'preview-bundle-the-freedom-era-collection'
+      },
+      {
+        type: 'shirts',
+        label: t('typeShirts'),
+        hint: '$28.00',
+        prodId: 'preview-tee-the-stardust-engine'
+      },
+      {
+        type: 'mousepads',
+        label: t('typeMousepads'),
+        hint: '$22 – $28',
+        prodId: 'preview-pad-silver-gauntlet-of-aethel'
+      },
+      {
+        type: 'phone-cases',
+        label: t('typePhoneCases'),
+        hint: '$24.00',
+        prodId: 'preview-case-crimson-node'
+      },
+      {
+        type: 'stickers',
+        label: t('typeStickers'),
+        hint: '$5 – $6',
+        prodId: 'preview-sticker-cedar-run'
+      }
+    ];
+
+    return (
+      '<section class="retail-section-block">' +
+      '<div class="retail-section-header">' +
+      '<h2 class="retail-section-title">' +
+      esc(t('medallionsHeading')) +
+      '</h2>' +
+      '</div>' +
+      '<div class="medallion-row">' +
+      medallions
+        .map(function (m) {
+          const p = findProductById(m.prodId);
+          const imgUrl = (p && p.primaryImage) || '';
+          return (
+            '<button type="button" class="medallion-btn" data-nav-type="' +
+            esc(m.type) +
+            '">' +
+            '<span class="medallion-ring">' +
+            (imgUrl ? '<img src="' + esc(imgUrl) + '" alt="" loading="lazy" />' : '') +
+            '</span>' +
+            '<span class="medallion-label">' +
+            esc(m.label) +
+            '</span>' +
+            '<span class="medallion-price-hint">' +
+            esc(m.hint) +
+            '</span>' +
+            '</button>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderSwimlaneSection({ id, title, sub, seeAllAttr, seeAllLabel, products }) {
+    if (!products || products.length === 0) return '';
+    return (
+      '<section class="retail-section-block">' +
+      '<div class="retail-section-header">' +
+      '<div>' +
+      '<h2 class="retail-section-title">' +
+      esc(title) +
+      '</h2>' +
+      (sub ? '<p class="retail-section-sub">' + esc(sub) + '</p>' : '') +
+      '</div>' +
+      '<div class="swimlane-nav-group">' +
+      '<button type="button" class="retail-see-all-btn" ' +
+      seeAllAttr +
+      '>' +
+      esc(seeAllLabel || t('seeAllLink')) +
+      '</button>' +
+      '<button type="button" class="swimlane-scroll-btn" data-scroll-lane="' +
+      esc(id) +
+      '" data-scroll-dir="-1" aria-label="Scroll Left">&lsaquo;</button>' +
+      '<button type="button" class="swimlane-scroll-btn" data-scroll-lane="' +
+      esc(id) +
+      '" data-scroll-dir="1" aria-label="Scroll Right">&rsaquo;</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="swimlane-shell">' +
+      '<div id="' +
+      esc(id) +
+      '" class="swimlane-track">' +
+      products
+        .map(function (p) {
+          return renderRetailProductCard(p, false);
+        })
+        .join('') +
+      '</div>' +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderBrandVisualCardHtml(b, pool) {
+    const itemCount = pool.filter(function (p) {
+      return p.boutique === b.slug;
+    }).length;
+    return (
+      '<button type="button" class="brand-visual-card" style="--card-accent:' +
+      esc(b.accentHex) +
+      ';" data-select-boutique="' +
+      esc(b.slug) +
+      '">' +
+      '<div class="brand-visual-banner" style="background-image:url(\'' +
+      esc(b.heroUrl) +
+      '\');">' +
+      '<div class="brand-visual-emblem">' +
+      '<img src="' +
+      esc(b.logoUrl) +
+      '" alt="" loading="lazy" />' +
+      '</div>' +
+      '</div>' +
+      '<div class="brand-visual-body">' +
+      '<div class="boutique-card-dept" style="color:' +
+      esc(b.accentHex) +
+      ';">' +
+      esc(getDepartmentLabel(b.department)) +
+      '</div>' +
+      '<h3 class="boutique-card-title" style="color:#ffffff;margin-bottom:0.25rem;">' +
+      esc(b.name) +
+      '</h3>' +
+      '<p class="boutique-card-tagline" style="color:#cbd5e1;">' +
+      esc(b.tagline) +
+      '</p>' +
+      '<div class="boutique-card-meta" style="color:#94a3b8;">' +
+      '<span>' +
+      itemCount +
+      ' ' +
+      esc(t('itemsCountSuffix')) +
+      '</span>' +
+      '<span style="color:' +
+      esc(b.accentHex) +
+      ';">' +
+      esc(t('officialStoreSuffix')) +
+      ' &rarr;</span>' +
+      '</div>' +
+      '</div>' +
+      '</button>'
+    );
+  }
+
+  function renderRetailHomepage(heroMount, mount) {
+    const pool = getActivePool();
+
+    heroMount.innerHTML =
+      '<div id="retail-hero-slot">' + buildHeroCarouselHtml() + '</div>' + renderBentoQuadGridHtml();
+
+    // Shelf 1: Trending Across RaggieSoft (12 diverse bestsellers across 12 properties!)
+    const trendingItems = pickProductsByIds(
+      [
+        'preview-tee-the-stardust-engine',
+        'preview-album-2002-crimson-node',
+        'preview-pad-silver-gauntlet-of-aethel',
+        'preview-tee-cedar-run',
+        'preview-album-2000-guiding-stars',
+        'preview-pad-runebreaker',
+        'preview-case-crimson-node',
+        'preview-album-1983-carnaby-street',
+        'preview-tee-storetrainer',
+        'preview-album-1978-voyages-on-the-seto-inland-sea',
+        'preview-pad-story-crossroads',
+        'preview-album-1996-a-symphony-of-snow'
+      ],
+      function () {
+        return true;
+      },
+      12
+    );
+
+    // Shelf 2: Collector Multi-Album Bundles
+    const bundleItems = pool.filter(function (p) {
+      return p.productType === 'bundles';
+    });
+
+    // Shelf 4: Studio Desk Setup & iPhone Shells
+    const deskTechItems = pickProductsByIds(
+      [
+        'preview-pad-silver-gauntlet-of-aethel',
+        'preview-case-the-stardust-engine',
+        'preview-pad-cedar-run',
+        'preview-case-project-knox',
+        'preview-pad-mana-canvas',
+        'preview-case-runebreaker',
+        'preview-pad-firelight',
+        'preview-case-ocean-view-archives',
+        'preview-pad-storetrainer',
+        'preview-case-fractured-prisms'
+      ],
+      function (p) {
+        return p.productType === 'mousepads' || p.productType === 'phone-cases';
+      },
+      10
+    );
+
+    // Shelf 5: Under $10 Stickers & Digital Editions
+    const under10Items = pickProductsByIds(
+      [
+        'preview-sticker-cedar-run',
+        'preview-album-2011-starfield-calibration',
+        'preview-sticker-the-stardust-engine',
+        'preview-album-2002-crimson-node',
+        'preview-sticker-silver-gauntlet-of-aethel',
+        'preview-album-1983-carnaby-street',
+        'preview-sticker-runebreaker',
+        'preview-album-1997-hard-reset',
+        'preview-sticker-project-knox',
+        'preview-album-1992-runebreaker-ost',
+        'preview-sticker-crimson-node',
+        'preview-sticker-story-crossroads'
+      ],
+      function (p) {
+        return Number(p.minPrice || 0) < 10;
+      },
+      12
+    );
+
+    const brandsSwimlaneHtml =
+      '<section class="retail-section-block">' +
+      '<div class="retail-section-header">' +
+      '<div>' +
+      '<h2 class="retail-section-title">' +
+      esc(t('shelfBrandsTitle')) +
+      '</h2>' +
+      '<p class="retail-section-sub">' +
+      esc(t('shelfBrandsSub')) +
+      '</p>' +
+      '</div>' +
+      '<div class="swimlane-nav-group">' +
+      '<button type="button" class="retail-see-all-btn" data-nav-quick="brands">' +
+      esc(t('viewAllBrandsLink')) +
+      '</button>' +
+      '<button type="button" class="swimlane-scroll-btn" data-scroll-lane="lane-brands" data-scroll-dir="-1" aria-label="Scroll Left">&lsaquo;</button>' +
+      '<button type="button" class="swimlane-scroll-btn" data-scroll-lane="lane-brands" data-scroll-dir="1" aria-label="Scroll Right">&rsaquo;</button>' +
+      '</div>' +
+      '</div>' +
+      '<div id="lane-brands" class="brand-spotlight-track">' +
+      (cfg.boutiques || [])
+        .map(function (b) {
+          return renderBrandVisualCardHtml(b, pool);
+        })
+        .join('') +
+      '</div>' +
+      '</section>';
+
+    const trustBarHtml =
+      '<section class="retail-trust-grid" aria-label="Storefront Guarantees">' +
+      '<article class="retail-trust-card"><h3>' +
+      esc(t('trust1Title')) +
+      '</h3><p>' +
+      esc(t('trust1Body')) +
+      '</p></article>' +
+      '<article class="retail-trust-card"><h3>' +
+      esc(t('trust2Title')) +
+      '</h3><p>' +
+      esc(t('trust2Body')) +
+      '</p></article>' +
+      '<article class="retail-trust-card"><h3>' +
+      esc(t('trust3Title')) +
+      '</h3><p>' +
+      esc(t('trust3Body')) +
+      '</p></article>' +
+      '<article class="retail-trust-card"><h3>' +
+      esc(t('trust4Title')) +
+      '</h3><p>' +
+      esc(t('trust4Body')) +
+      '</p></article>' +
+      '</section>';
+
+    mount.innerHTML =
+      renderCategoryMedallionsHtml() +
+      renderSwimlaneSection({
+        id: 'lane-trending',
+        title: t('shelfTrendingTitle'),
+        sub: t('shelfTrendingSub'),
+        seeAllAttr: 'data-nav-quick="all-items"',
+        products: trendingItems
+      }) +
+      renderSwimlaneSection({
+        id: 'lane-bundles',
+        title: t('shelfDealsTitle'),
+        sub: t('shelfDealsSub'),
+        seeAllAttr: 'data-nav-quick="deals"',
+        products: bundleItems
+      }) +
+      brandsSwimlaneHtml +
+      renderSwimlaneSection({
+        id: 'lane-desk-tech',
+        title: t('shelfDeskTitle'),
+        sub: t('shelfDeskSub'),
+        seeAllAttr: 'data-nav-quick="desk-tech"',
+        products: deskTechItems
+      }) +
+      renderSwimlaneSection({
+        id: 'lane-under-10',
+        title: t('shelfUnder10Title'),
+        sub: t('shelfUnder10Sub'),
+        seeAllAttr: 'data-nav-quick="under10"',
+        products: under10Items
+      }) +
+      trustBarHtml;
+  }
+
+  /* --------------------------------------------------------------------------
+   * 8. BRAND STORES DIRECTORY & FILTERED CATALOG / BOUTIQUE SUB-STORE VIEWS
+   * -------------------------------------------------------------------------- */
+  function renderBrandsDirectoryView(heroMount, mount) {
+    const pool = getActivePool();
+    const visibleBoutiques = (cfg.boutiques || []).filter(function (b) {
+      return state.activeDepartment === 'all' || b.department === state.activeDepartment;
+    });
+
+    heroMount.innerHTML =
+      '<nav class="breadcrumb-bar" aria-label="Breadcrumb">' +
+      '<button type="button" class="breadcrumb-btn" data-reset-all>' +
+      esc(t('breadcrumbStore')) +
+      '</button>' +
+      ' <span>&rsaquo;</span> <strong>' +
+      esc(t('sectionBoutiquesTitle')) +
+      '</strong>' +
+      '</nav>' +
+      '<div class="hero-card">' +
+      '<span class="eyebrow">' +
+      esc(t('heroAllEyebrow')) +
+      '</span>' +
+      '<h1 class="hero-title">' +
+      esc(t('sectionBoutiquesTitle')) +
+      '</h1>' +
+      '<p class="hero-lead" style="margin-bottom:1.1rem;">' +
+      esc(t('sectionBoutiquesSub')) +
+      '</p>' +
+      '<div class="pill-group">' +
+      ['all', 'music', 'worlds', 'games-and-studio']
+        .map(function (dSlug) {
+          const count = (cfg.boutiques || []).filter(function (b) {
+            return dSlug === 'all' || b.department === dSlug;
+          }).length;
+          return (
+            '<button type="button" class="filter-pill" data-brands-dept="' +
+            esc(dSlug) +
+            '" aria-pressed="' +
+            (state.activeDepartment === dSlug) +
+            '">' +
+            esc(getDepartmentLabel(dSlug)) +
+            ' (' +
+            count +
+            ')</button>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '</div>';
+
+    mount.innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:1.15rem;">' +
+      visibleBoutiques
+        .map(function (b) {
+          return renderBrandVisualCardHtml(b, pool);
+        })
+        .join('') +
+      '</div>';
+  }
+
+  function renderCatalogResultsView(heroMount, mount) {
     const pool = getActivePool();
     const activeB = state.activeBoutique !== 'all' ? boutiqueMap[state.activeBoutique] : null;
 
-    /* 1. Render Breadcrumb + Hero (Global Store Hero vs. Branded Boutique Sub-Store Hero!) */
     const crumbs = [
-      '<button type="button" class="breadcrumb-btn" data-reset-all>' + esc(t('breadcrumbStore')) + '</button>'
+      '<button type="button" class="breadcrumb-btn" data-reset-all>' +
+        esc(t('breadcrumbStore')) +
+        '</button>'
     ];
     if (activeB) {
       crumbs.push(
@@ -745,15 +1706,28 @@
       );
       crumbs.push('<span>&rsaquo;</span><strong>' + esc(activeB.name) + '</strong>');
     } else if (state.activeDepartment !== 'all') {
-      crumbs.push('<span>&rsaquo;</span><strong>' + esc(getDepartmentLabel(state.activeDepartment)) + '</strong>');
+      crumbs.push(
+        '<span>&rsaquo;</span><strong>' +
+          esc(getDepartmentLabel(state.activeDepartment)) +
+          '</strong>'
+      );
     }
-    if (state.activeType !== 'all') {
+    if (state.under10Only) {
+      crumbs.push('<span>&rsaquo;</span><strong>' + esc(t('subnavUnder10')) + '</strong>');
+    } else if (state.activeType !== 'all') {
       const matchedType = getTypeDefinitions().find(function (td) {
         return td.slug === state.activeType;
       });
       if (matchedType) {
-        crumbs.push('<span>&rsaquo;</span><span>' + esc(matchedType.label) + '</span>');
+        crumbs.push('<span>&rsaquo;</span><strong>' + esc(matchedType.label) + '</strong>');
       }
+    }
+    if (state.searchQuery) {
+      crumbs.push(
+        '<span>&rsaquo;</span><strong>' +
+          esc(t('searchForPrefix') + ' "' + state.searchQuery + '"') +
+          '</strong>'
+      );
     }
     const breadcrumbHtml =
       '<nav class="breadcrumb-bar" aria-label="Breadcrumb">' + crumbs.join(' ') + '</nav>';
@@ -816,49 +1790,179 @@
         '</div>' +
         '</div>';
     } else {
-      heroMount.innerHTML =
-        breadcrumbHtml +
-        '<div class="hero-card">' +
-        '<span class="eyebrow">' +
-        esc(t('heroAllEyebrow')) +
-        '</span>' +
-        '<h1 class="hero-title">' +
-        esc(t('heroAllTitle')) +
-        '</h1>' +
-        '<p class="hero-lead" style="margin-bottom:1.1rem;">' +
-        esc(t('heroAllLead')) +
-        '</p>' +
-        '<div class="pill-group" role="tablist" aria-label="Departments">' +
-        ['all', 'music', 'worlds', 'games-and-studio']
-          .map(function (dSlug) {
-            const count = (cfg.boutiques || []).filter(function (b) {
-              return dSlug === 'all' || b.department === dSlug;
-            }).length;
-            return (
-              '<button type="button" class="filter-pill" data-select-dept="' +
-              esc(dSlug) +
-              '" aria-pressed="' +
-              (state.activeDepartment === dSlug) +
-              '">' +
-              esc(getDepartmentLabel(dSlug)) +
-              ' (' +
-              count +
-              ')</button>'
-            );
-          })
-          .join('') +
-        '</div>' +
-        '</div>';
+      heroMount.innerHTML = breadcrumbHtml;
     }
 
-    /* 2. Empty Live Fourthwall API State (when user switches to raw Live Feed with 0 items) */
+    const scopePool = pool.filter(function (p) {
+      if (activeB) return p.boutique === activeB.slug;
+      if (state.activeDepartment !== 'all') return p.department === state.activeDepartment;
+      return true;
+    });
+
+    const typePills = getTypeDefinitions()
+      .map(function (td) {
+        const count = scopePool.filter(function (p) {
+          if (state.under10Only && Number(p.minPrice || 0) >= 10) return false;
+          return matchesTypeFilter(p, td.slug);
+        }).length;
+        if (td.slug !== 'all' && count === 0) return '';
+        return (
+          '<button type="button" class="filter-pill" data-select-type="' +
+          esc(td.slug) +
+          '" aria-pressed="' +
+          (state.activeType === td.slug && !state.under10Only) +
+          '">' +
+          esc(td.label) +
+          ' (' +
+          count +
+          ')</button>'
+        );
+      })
+      .filter(Boolean)
+      .join('');
+
+    let displayList = getFilteredProducts();
+    if (
+      displayList.length === 0 &&
+      scopePool.length > 0 &&
+      state.activeType !== 'all' &&
+      !state.searchQuery
+    ) {
+      state.activeType = 'all';
+      displayList = getFilteredProducts();
+    }
+
+    const toolbarHtml =
+      '<div class="results-toolbar">' +
+      '<div style="font-size:0.9rem;font-weight:700;">' +
+      esc(t('resultsShowing')) +
+      ' <strong>' +
+      displayList.length +
+      '</strong> ' +
+      esc(t('itemsCountSuffix')) +
+      (state.searchQuery ? ' — &ldquo;' + esc(state.searchQuery) + '&rdquo;' : '') +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:0.6rem;">' +
+      '<label for="catalog-sort-select" style="font-size:0.84rem;font-weight:700;color:var(--text-secondary);">' +
+      esc(t('sortLabel')) +
+      '</label>' +
+      '<select id="catalog-sort-select" class="sort-select">' +
+      '<option value="featured"' +
+      (state.sortBy === 'featured' ? ' selected' : '') +
+      '>' +
+      esc(t('sortFeatured')) +
+      '</option>' +
+      '<option value="price-asc"' +
+      (state.sortBy === 'price-asc' ? ' selected' : '') +
+      '>' +
+      esc(t('sortPriceAsc')) +
+      '</option>' +
+      '<option value="price-desc"' +
+      (state.sortBy === 'price-desc' ? ' selected' : '') +
+      '>' +
+      esc(t('sortPriceDesc')) +
+      '</option>' +
+      '<option value="name-asc"' +
+      (state.sortBy === 'name-asc' ? ' selected' : '') +
+      '>' +
+      esc(t('sortNameAsc')) +
+      '</option>' +
+      '</select>' +
+      '</div>' +
+      '</div>';
+
+    const cardsHtml =
+      displayList.length > 0
+        ? '<div class="product-grid">' +
+          displayList
+            .map(function (prod) {
+              return renderRetailProductCard(prod, Boolean(activeB));
+            })
+            .join('') +
+          '</div>'
+        : '<div class="hero-card" style="text-align:center;">' +
+          '<h3 style="margin:0 0 0.5rem;">No matching items found</h3>' +
+          '<button type="button" class="btn btn-primary" data-reset-all>' +
+          esc(t('backToAllStores')) +
+          '</button>' +
+          '</div>';
+
+    mount.innerHTML =
+      '<div class="filter-bar"><div class="pill-group">' +
+      typePills +
+      '</div></div>' +
+      toolbarHtml +
+      cardsHtml;
+  }
+
+  function renderAll() {
+    applyLocaleToDocumentChrome();
+    updateBrandedHeaderChrome();
+    renderRetailSubbar();
+    renderStorefrontCatalog();
+    updateBagBadge();
+    syncHeroAutoTimer();
+  }
+
+  function renderStorefrontCatalog() {
+    const comingSoonEl = document.getElementById('store-coming-soon-view');
+    const liveCatalogEl = document.getElementById('store-live-catalog-view');
+    const previewRibbonEl = document.getElementById('store-preview-ribbon');
+    const bagButtons = document.querySelectorAll('[data-open-bag]');
+
+    if (!comingSoonEl && !liveCatalogEl) {
+      if (previewRibbonEl) {
+        previewRibbonEl.hidden = !state.isPreviewUnlocked || Boolean(cfg.publicLive);
+      }
+      bagButtons.forEach(function (b) {
+        b.hidden = !state.isPreviewUnlocked;
+      });
+      return;
+    }
+
+    if (!state.isPreviewUnlocked) {
+      comingSoonEl.hidden = false;
+      liveCatalogEl.hidden = true;
+      if (previewRibbonEl) previewRibbonEl.hidden = true;
+      bagButtons.forEach(function (b) {
+        b.hidden = true;
+      });
+      return;
+    }
+
+    comingSoonEl.hidden = true;
+    liveCatalogEl.hidden = false;
+    bagButtons.forEach(function (b) {
+      b.hidden = false;
+    });
+
+    if (previewRibbonEl) {
+      previewRibbonEl.hidden = Boolean(cfg.publicLive);
+      const ribbonText = document.getElementById('preview-mode-desc');
+      if (ribbonText) {
+        ribbonText.textContent =
+          state.catalogSource === 'showcase' ? t('previewRibbonShowcase') : t('previewRibbonLiveFw');
+      }
+      const toggleModeBtn = document.getElementById('preview-toggle-source-btn');
+      if (toggleModeBtn) {
+        toggleModeBtn.textContent =
+          state.catalogSource === 'showcase' ? t('btnShowLiveFw') : t('btnShowShowcase');
+      }
+    }
+
+    const heroMount = document.getElementById('dynamic-hero-mount');
+    const mount = document.getElementById('dynamic-catalog-mount');
+    if (!mount || !heroMount) return;
+
+    const pool = getActivePool();
     if (pool.length === 0) {
+      heroMount.innerHTML = '';
       mount.innerHTML =
         '<div class="hero-card">' +
         '<span class="eyebrow">Fourthwall Clean Slate Verified</span>' +
         '<h2 style="margin:0 0 0.6rem;font-size:1.45rem;">0 Active Products Currently Published in Fourthwall</h2>' +
         '<p style="margin:0 0 1.1rem;color:var(--text-secondary);max-width:700px;">' +
-        'Your Fourthwall account is clean and ready. Switch back to the 17-Boutique Preview Showcase Catalog below to review all branded artist &amp; world boutiques before we push items to Fourthwall&rsquo;s Open API.' +
+        'Your Fourthwall account is clean and ready. Switch back to the Retail Preview Catalog below to explore the storefront homepage and all 17 branded boutiques before we publish items via Fourthwall&rsquo;s Open API.' +
         '</p>' +
         '<div class="btn-row">' +
         '<button type="button" class="btn btn-primary" data-action="toggle-catalog-source">' +
@@ -870,186 +1974,20 @@
       return;
     }
 
-    /* 3. Boutique Visual Directory Grid (shown when `activeBoutique === 'all'`) */
-    let boutiqueDirectoryHtml = '';
-    if (!activeB) {
-      const visibleBoutiques = (cfg.boutiques || []).filter(function (b) {
-        return state.activeDepartment === 'all' || b.department === state.activeDepartment;
-      });
-
-      const bCards = visibleBoutiques
-        .map(function (b) {
-          const itemCount = pool.filter(function (p) {
-            return p.boutique === b.slug;
-          }).length;
-          return (
-            '<button type="button" class="boutique-card" style="--card-accent:' +
-            esc(b.accentHex) +
-            ';" data-select-boutique="' +
-            esc(b.slug) +
-            '">' +
-            '<div class="boutique-card-top">' +
-            '<div class="boutique-card-logo">' +
-            '<img src="' +
-            esc(b.logoUrl) +
-            '" alt="" aria-hidden="true" loading="lazy" />' +
-            '</div>' +
-            '<div style="min-width:0;">' +
-            '<div class="boutique-card-dept">' +
-            esc(getDepartmentLabel(b.department)) +
-            '</div>' +
-            '<h3 class="boutique-card-title">' +
-            esc(b.name) +
-            '</h3>' +
-            '</div>' +
-            '</div>' +
-            '<p class="boutique-card-tagline">' +
-            esc(b.tagline) +
-            '</p>' +
-            '<div class="boutique-card-meta">' +
-            '<span>' +
-            itemCount +
-            ' ' +
-            esc(t('itemsCountSuffix')) +
-            '</span>' +
-            '<span style="color:' +
-            esc(b.accentHex) +
-            ';">' +
-            esc(t('officialStoreSuffix')) +
-            ' &rarr;</span>' +
-            '</div>' +
-            '</button>'
-          );
-        })
-        .join('');
-
-      boutiqueDirectoryHtml =
-        '<section id="boutiques-directory-section">' +
-        '<div class="boutique-section-head">' +
-        '<div>' +
-        '<h2 style="margin:0 0 0.2rem;font-size:1.35rem;">' +
-        esc(t('sectionBoutiquesTitle')) +
-        '</h2>' +
-        '<p style="margin:0;font-size:0.9rem;color:var(--text-secondary);">' +
-        esc(t('sectionBoutiquesSub')) +
-        '</p>' +
-        '</div>' +
-        '</div>' +
-        '<div class="boutique-grid">' +
-        bCards +
-        '</div>' +
-        '</section>';
+    if (state.viewMode === 'home') {
+      renderRetailHomepage(heroMount, mount);
+    } else if (state.viewMode === 'brands') {
+      renderBrandsDirectoryView(heroMount, mount);
+    } else {
+      renderCatalogResultsView(heroMount, mount);
     }
-
-    /* 4. Merchandise Type Filter Pills (Smart Empty-Shelf Hiding!) */
-    const scopePool = pool.filter(function (p) {
-      if (activeB) return p.boutique === activeB.slug;
-      if (state.activeDepartment !== 'all') return p.department === state.activeDepartment;
-      return true;
-    });
-
-    const typePills = getTypeDefinitions()
-      .map(function (td) {
-        const count = scopePool.filter(function (p) {
-          return matchesTypeFilter(p, td.slug);
-        }).length;
-        if (td.slug !== 'all' && count === 0) return '';
-        return (
-          '<button type="button" class="filter-pill" data-select-type="' +
-          esc(td.slug) +
-          '" aria-pressed="' +
-          (state.activeType === td.slug) +
-          '">' +
-          esc(td.label) +
-          ' (' +
-          count +
-          ')</button>'
-        );
-      })
-      .filter(Boolean)
-      .join('');
-
-    // If switching boutiques left an inapplicable type selected (e.g. `albums-wav` on a Book boutique), reset to `all`
-    let displayList = getFilteredProducts();
-    if (displayList.length === 0 && scopePool.length > 0 && state.activeType !== 'all') {
-      state.activeType = 'all';
-      displayList = getFilteredProducts();
-    }
-
-    const cardsHtml = displayList
-      .map(function (prod, idx) {
-        const bInfo = boutiqueMap[prod.boutique];
-        const firstVar = (prod.variants && prod.variants[0]) || null;
-        const priceLabel =
-          prod.maxPrice && prod.maxPrice > prod.minPrice
-            ? formatMoney(prod.minPrice, prod.currency) + ' – ' + formatMoney(prod.maxPrice, prod.currency)
-            : formatMoney(prod.minPrice, prod.currency);
-
-        return (
-          '<article class="product-card">' +
-          '<div class="product-media">' +
-          (prod.primaryImage
-            ? '<img src="' + esc(prod.primaryImage) + '" alt="' + esc(prod.name) + '" loading="lazy" />'
-            : '') +
-          '<span class="product-tag">' +
-          esc(prod.badgeLabel || 'Official') +
-          '</span>' +
-          '</div>' +
-          '<div class="product-body">' +
-          (bInfo && !activeB
-            ? '<div class="product-boutique-kicker" style="color:' +
-              esc(bInfo.accentHex) +
-              ';">' +
-              esc(bInfo.name) +
-              '</div>'
-            : '') +
-          '<h3 class="product-title">' +
-          esc(prod.name) +
-          '</h3>' +
-          '<p class="product-price">' +
-          esc(priceLabel) +
-          '</p>' +
-          '<div class="product-actions">' +
-          '<button type="button" class="btn" data-open-detail="' +
-          idx +
-          '">' +
-          esc(t('btnDetails')) +
-          '</button>' +
-          (firstVar
-            ? '<button type="button" class="btn btn-primary" data-quick-add-idx="' +
-              idx +
-              '">' +
-              esc(t('btnAddToBag')) +
-              '</button>'
-            : '') +
-          '</div>' +
-          '</div>' +
-          '</article>'
-        );
-      })
-      .join('');
-
-    mount.innerHTML =
-      boutiqueDirectoryHtml +
-      '<section id="collections-catalog-section">' +
-      '<div class="boutique-section-head">' +
-      '<h2 style="margin:0;font-size:1.35rem;">' +
-      esc(activeB ? activeB.name + ' — ' + t('sectionCatalogTitle') : t('sectionCatalogTitle')) +
-      '</h2>' +
-      '</div>' +
-      '<div class="filter-bar"><div class="pill-group">' +
-      typePills +
-      '</div></div>' +
-      '<div class="product-grid">' +
-      cardsHtml +
-      '</div>' +
-      '</section>';
   }
 
   /* --------------------------------------------------------------------------
-   * 6. PRODUCT DETAIL MODAL & SHOPPING BAG DRAWER
+   * 9. PRODUCT DETAIL MODAL & SHOPPING BAG DRAWER
    * -------------------------------------------------------------------------- */
   function openProductDetail(prod) {
+    if (!prod) return;
     state.selectedProduct = prod;
     state.selectedVariantId = (prod.variants && prod.variants[0] && prod.variants[0].id) || '';
     const backdrop = document.getElementById('product-detail-backdrop');
@@ -1066,11 +2004,15 @@
           '<select id="variant-picker-select" style="width:100%;padding:0.6rem;border-radius:0.55rem;border:1px solid var(--border-strong);background:var(--bg-elevated);color:var(--text-primary);font-size:0.92rem;">' +
           prod.variants
             .map(function (v) {
+              const cleanName = String(v.name || '').replace(
+                /\s*[—–-]\s*\$\d+(?:\.\d{2})?(?:\s*[A-Z]{3})?\s*$/,
+                ''
+              );
               return (
                 '<option value="' +
                 esc(v.id) +
                 '">' +
-                esc(v.name) +
+                esc(cleanName) +
                 ' — ' +
                 esc(formatMoney(v.price, v.currency)) +
                 '</option>'
@@ -1108,14 +2050,24 @@
           esc(prod.name) +
           '" style="width:100%;border-radius:0.75rem;border:1px solid var(--border-subtle);" />'
         : '') +
-      '<p style="font-size:1.25rem;font-weight:800;color:var(--brand-emerald);margin:0.85rem 0 0.65rem;">' +
-      esc(formatMoney(prod.minPrice, prod.currency)) +
+      '<p id="detail-active-price" style="font-size:1.25rem;font-weight:800;color:var(--brand-emerald);margin:0.85rem 0 0.65rem;">' +
+      esc(
+        formatMoney(
+          (prod.variants && prod.variants[0] && prod.variants[0].price) || prod.minPrice,
+          prod.currency
+        )
+      ) +
+      (prod.compareAtMin
+        ? ' <span class="price-compare-strike">' +
+          esc(formatMoney(prod.compareAtMin, prod.currency)) +
+          '</span>'
+        : '') +
       '</p>' +
       variantSelectHtml +
       '<button type="button" class="btn btn-primary" style="width:100%;" data-detail-add-bag>' +
       esc(t('btnAddToBag')) +
       '</button>' +
-      (bInfo && state.activeBoutique !== bInfo.slug
+      (bInfo && (state.viewMode !== 'catalog' || state.activeBoutique !== bInfo.slug)
         ? '<button type="button" class="btn" style="width:100%;margin-top:0.5rem;" data-jump-boutique="' +
           esc(bInfo.slug) +
           '">' +
@@ -1299,9 +2251,70 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 7. EVENT DELEGATION & BOOTSTRAP
+   * 10. EVENT DELEGATION & BOOTSTRAP
    * -------------------------------------------------------------------------- */
+  function navigateFromSupportIfNeeded(queryString) {
+    if (document.getElementById('store-live-catalog-view')) return false;
+    window.location.assign('/?preview=1' + (queryString ? '&' + queryString : ''));
+    return true;
+  }
+
   function attachDelegates() {
+    document.addEventListener('submit', function (e) {
+      const form = e.target instanceof Element ? e.target.closest('#retail-omnibox-form') : null;
+      if (!form) return;
+      e.preventDefault();
+      const inputEl = document.getElementById('omnibox-search-input');
+      const deptSel = document.getElementById('omnibox-dept-select');
+      const q = inputEl ? inputEl.value.trim() : '';
+      const dept = deptSel ? deptSel.value : 'all';
+
+      if (
+        navigateFromSupportIfNeeded(
+          'view=catalog&dept=' + encodeURIComponent(dept) + (q ? '&q=' + encodeURIComponent(q) : '')
+        )
+      ) {
+        return;
+      }
+
+      state.viewMode = 'catalog';
+      state.activeBoutique = 'all';
+      state.activeDepartment = dept;
+      state.activeType = 'all';
+      state.under10Only = false;
+      state.searchQuery = q;
+      pushUrlFilterState();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.addEventListener('change', function (e) {
+      const sortSel =
+        e.target instanceof HTMLSelectElement && e.target.id === 'catalog-sort-select'
+          ? e.target
+          : null;
+      if (sortSel) {
+        state.sortBy = sortSel.value || 'featured';
+        renderStorefrontCatalog();
+        return;
+      }
+
+      const varSel =
+        e.target instanceof HTMLSelectElement && e.target.id === 'variant-picker-select'
+          ? e.target
+          : null;
+      if (varSel && state.selectedProduct) {
+        state.selectedVariantId = varSel.value;
+        const chosen = (state.selectedProduct.variants || []).find(function (v) {
+          return v.id === varSel.value;
+        });
+        const priceEl = document.getElementById('detail-active-price');
+        if (chosen && priceEl) {
+          priceEl.textContent = formatMoney(chosen.price, chosen.currency);
+        }
+      }
+    });
+
     document.addEventListener('click', function (e) {
       const target = e.target instanceof Element ? e.target : null;
       if (!target) return;
@@ -1325,27 +2338,122 @@
         return;
       }
 
+      // Hero Spotlight Carousel Dots & Arrows
+      const heroDot = target.closest('[data-hero-dot]');
+      if (heroDot) {
+        e.preventDefault();
+        state.heroSlideIndex = Number.parseInt(heroDot.getAttribute('data-hero-dot') || '0', 10);
+        renderHeroCarouselInPlace();
+        return;
+      }
+
+      const heroStep = target.closest('[data-hero-step]');
+      if (heroStep) {
+        e.preventDefault();
+        const delta = Number.parseInt(heroStep.getAttribute('data-hero-step') || '1', 10);
+        state.heroSlideIndex = (state.heroSlideIndex + delta + 4) % 4;
+        renderHeroCarouselInPlace();
+        return;
+      }
+
+      // Horizontal Swimlane Scroll Buttons (`‹` / `›`)
+      const laneScrollBtn = target.closest('[data-scroll-lane]');
+      if (laneScrollBtn) {
+        e.preventDefault();
+        const laneId = laneScrollBtn.getAttribute('data-scroll-lane') || '';
+        const dir = Number.parseInt(laneScrollBtn.getAttribute('data-scroll-dir') || '1', 10);
+        const laneEl = document.getElementById(laneId);
+        if (laneEl) {
+          laneEl.scrollBy({ left: dir * Math.max(laneEl.clientWidth * 0.78, 480), behavior: 'smooth' });
+        }
+        return;
+      }
+
       if (target.closest('[data-reset-all]')) {
-        if (!document.getElementById('store-live-catalog-view')) {
+        if (!document.getElementById('store-live-catalog-view')) return;
+        e.preventDefault();
+        resetToRetailHome();
+        return;
+      }
+
+      // Quick Sub-Nav & Bento / Medallion Shortcuts
+      const quickBtn = target.closest('[data-nav-quick]');
+      if (quickBtn) {
+        e.preventDefault();
+        const mode = quickBtn.getAttribute('data-nav-quick') || '';
+        if (navigateFromSupportIfNeeded('view=' + (mode === 'brands' ? 'brands' : 'catalog'))) {
           return;
         }
-        e.preventDefault();
         state.activeBoutique = 'all';
         state.activeDepartment = 'all';
+        state.searchQuery = '';
+        state.under10Only = false;
         state.activeType = 'all';
+
+        if (mode === 'brands') {
+          state.viewMode = 'brands';
+        } else if (mode === 'deals') {
+          state.viewMode = 'catalog';
+          state.activeType = 'bundles';
+        } else if (mode === 'shirts') {
+          state.viewMode = 'catalog';
+          state.activeType = 'shirts';
+        } else if (mode === 'desk-tech') {
+          state.viewMode = 'catalog';
+          state.activeType = 'desk-tech';
+        } else if (mode === 'under10') {
+          state.viewMode = 'catalog';
+          state.under10Only = true;
+        } else {
+          state.viewMode = 'catalog';
+        }
         pushUrlFilterState();
         renderAll();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
+      const navTypeBtn = target.closest('[data-nav-type]');
+      if (navTypeBtn) {
+        e.preventDefault();
+        const tSlug = navTypeBtn.getAttribute('data-nav-type') || 'all';
+        if (navigateFromSupportIfNeeded('view=catalog&type=' + encodeURIComponent(tSlug))) return;
+        state.viewMode = 'catalog';
+        state.activeBoutique = 'all';
+        state.activeDepartment = 'all';
+        state.under10Only = false;
+        state.searchQuery = '';
+        state.activeType = tSlug;
+        pushUrlFilterState();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const brandsDeptBtn = target.closest('[data-brands-dept]');
+      if (brandsDeptBtn) {
+        e.preventDefault();
+        state.viewMode = 'brands';
+        state.activeDepartment = brandsDeptBtn.getAttribute('data-brands-dept') || 'all';
+        pushUrlFilterState();
+        renderAll();
+        return;
+      }
+
       const deptBtn = target.closest('[data-select-dept]');
       if (deptBtn) {
         e.preventDefault();
+        const nextDept = deptBtn.getAttribute('data-select-dept') || 'all';
+        if (navigateFromSupportIfNeeded('view=catalog&dept=' + encodeURIComponent(nextDept))) return;
+        state.viewMode = 'catalog';
         state.activeBoutique = 'all';
-        state.activeDepartment = deptBtn.getAttribute('data-select-dept') || 'all';
+        state.activeDepartment = nextDept;
+        state.activeType = 'all';
+        state.under10Only = false;
+        state.searchQuery = '';
         pushUrlFilterState();
         renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
@@ -1356,9 +2464,13 @@
           boutBtn.getAttribute('data-select-boutique') ||
           boutBtn.getAttribute('data-jump-boutique') ||
           'all';
+        if (navigateFromSupportIfNeeded('boutique=' + encodeURIComponent(bSlug))) return;
         closeProductDetail();
+        state.viewMode = 'catalog';
         state.activeBoutique = bSlug;
         state.activeType = 'all';
+        state.under10Only = false;
+        state.searchQuery = '';
         pushUrlFilterState();
         renderAll();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1368,17 +2480,20 @@
       const typeBtn = target.closest('[data-select-type]');
       if (typeBtn) {
         e.preventDefault();
+        state.viewMode = 'catalog';
+        state.under10Only = false;
         state.activeType = typeBtn.getAttribute('data-select-type') || 'all';
         pushUrlFilterState();
         renderAll();
         return;
       }
 
-      const detailBtn = target.closest('[data-open-detail]');
-      if (detailBtn) {
-        const idx = Number.parseInt(detailBtn.getAttribute('data-open-detail') || '0', 10);
-        const list = getFilteredProducts();
-        if (list[idx]) openProductDetail(list[idx]);
+      // Open Product Quick View Modal by ID (works from Hero, Bento, Swimlanes & Grid!)
+      const openProdEl = target.closest('[data-open-prod]');
+      if (openProdEl) {
+        e.preventDefault();
+        const prod = findProductById(openProdEl.getAttribute('data-open-prod') || '');
+        if (prod) openProductDetail(prod);
         return;
       }
 
@@ -1387,10 +2502,10 @@
         return;
       }
 
-      const quickAddBtn = target.closest('[data-quick-add-idx]');
-      if (quickAddBtn) {
-        const idx = Number.parseInt(quickAddBtn.getAttribute('data-quick-add-idx') || '0', 10);
-        const prod = getFilteredProducts()[idx];
+      const quickAddEl = target.closest('[data-quick-add-id]');
+      if (quickAddEl) {
+        e.preventDefault();
+        const prod = findProductById(quickAddEl.getAttribute('data-quick-add-id') || '');
         if (prod) {
           if (prod.isSampleBlueprint) {
             addPreviewItemToBag(prod, prod.variants && prod.variants[0] ? prod.variants[0].id : '');

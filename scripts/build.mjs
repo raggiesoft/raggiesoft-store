@@ -48,14 +48,17 @@ const srcRoot = path.join(projectRoot, 'src');
 const distRoot = path.join(projectRoot, 'dist');
 const catalogJsonPath = path.join(srcRoot, 'data/fourthwall-catalog.json');
 const assetsRepoRoot = path.resolve(projectRoot, '../../../raggiesoft-assets');
-const errCatalogPath = path.join(assetsRepoRoot, 'engine-room-records/catalog.json');
+const vaultsRepoRoot = path.resolve(projectRoot, '../../../raggiesoft-vaults');
+const errAssetsRoot = path.join(assetsRepoRoot, 'engine-room-records');
+const errVaultsRoot = path.join(vaultsRepoRoot, 'engine-room-records');
+const errCatalogPath = path.join(errAssetsRoot, 'catalog.json');
 const ogScriptPath = path.join(__dirname, 'generate-og-cards.py');
 const mockupsScriptPath = path.join(__dirname, 'generate-preview-mockups.py');
 
 const SITE_ORIGIN = 'https://store.raggiesoft.com';
 const CDN_ORIGIN = 'https://assets.raggiesoft.com';
 const INDEXNOW_KEY = '726167676965736f6674696e6465786e';
-const NETWORK_ASSET_VERSION = '20261213c';
+const NETWORK_ASSET_VERSION = '20261213d';
 const GA_MEASUREMENT_ID = 'G-P9RG9JVYB6';
 
 const OG_HOME_IMAGE = `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-home.jpg`;
@@ -101,6 +104,63 @@ function clampMeta(raw, maxLen) {
  */
 function shortHash(content) {
   return crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
+}
+
+/**
+ * Strict Album Completeness Gate (`filterCompleteAlbumsOnly`):
+ *   An album MUST NEVER be listed on `store.raggiesoft.com` or pushed to
+ *   Fourthwall if ANY entry in its `tracks.json` lacks rendered audio files!
+ *   - Reads `artists/<artistSlug>/<albumSlug>/tracks.json` directly on disk.
+ *   - Verifies `tracks.length > 0` and every track entry has its `.mp3` files
+ *     in `hq-mp3/` and `web-mp3/` (plus `vault/wav/<fileName>.wav` when the
+ *     local `raggiesoft-vaults` repository is mounted).
+ */
+function filterCompleteAlbumsOnly(errAlbums) {
+  const hasLocalVaults = fs.existsSync(path.join(errVaultsRoot, 'artists'));
+  const hasLocalArtistDirs = fs.existsSync(path.join(errAssetsRoot, 'artists'));
+
+  return errAlbums.filter((album) => {
+    const artistSlug = String(album.artistSlug || '').trim();
+    const albumSlug = String(album.slug || '').trim();
+    if (!artistSlug || !albumSlug) return false;
+
+    const catTracks = Array.isArray(album.tracks) ? album.tracks : [];
+    if (catTracks.length === 0 || !catTracks.every((t) => Boolean(t.isPlayable))) {
+      return false;
+    }
+
+    if (!hasLocalArtistDirs) {
+      return true;
+    }
+
+    const albumAssetsDir = path.join(errAssetsRoot, 'artists', artistSlug, albumSlug);
+    const tracksJsonPath = path.join(albumAssetsDir, 'tracks.json');
+    if (!fs.existsSync(tracksJsonPath)) return false;
+
+    let tjTracks = [];
+    try {
+      const parsed = JSON.parse(fs.readFileSync(tracksJsonPath, 'utf-8'));
+      tjTracks = Array.isArray(parsed) ? parsed : Array.isArray(parsed.tracks) ? parsed.tracks : [];
+    } catch {
+      return false;
+    }
+    if (tjTracks.length === 0) return false;
+
+    const vaultWavDir = path.join(errVaultsRoot, 'artists', artistSlug, albumSlug, 'vault', 'wav');
+    for (const tr of tjTracks) {
+      const fn = String(tr.fileName || tr.file || tr.slug || '').trim();
+      if (!fn) return false;
+      const hqMp3Path = path.join(albumAssetsDir, 'hq-mp3', `${fn}.mp3`);
+      const webMp3Path = path.join(albumAssetsDir, 'web-mp3', `${fn}.mp3`);
+      if (!fs.existsSync(hqMp3Path) || !fs.existsSync(webMp3Path)) {
+        return false;
+      }
+      if (hasLocalVaults && !fs.existsSync(path.join(vaultWavDir, `${fn}.wav`))) {
+        return false;
+      }
+    }
+    return true;
+  });
 }
 
 /**
@@ -320,6 +380,8 @@ function renderDocumentShell({
       </div>
     </div>
   </header>
+
+  <div id="store-retail-subbar" class="retail-subbar" hidden role="search" aria-label="Storefront Search and Departments"></div>
 
   <div id="store-preview-ribbon" class="preview-ribbon" hidden role="region" aria-label="Storefront Preview Mode">
     <div class="preview-ribbon-inner">
@@ -562,7 +624,11 @@ function buildSite() {
       errAlbums = [];
     }
   }
-  const showcaseCatalog = buildPreviewShowcaseCatalog(errAlbums);
+  const completeErrAlbums = filterCompleteAlbumsOnly(errAlbums);
+  console.log(
+    `🎵 [Album Completeness Gate] ${completeErrAlbums.length} complete album(s) eligible for Fourthwall (${errAlbums.length - completeErrAlbums.length} incomplete album(s) excluded).`
+  );
+  const showcaseCatalog = buildPreviewShowcaseCatalog(completeErrAlbums);
 
   // Guardrail check on dynamic catalog descriptions before emitting bundle
   const serializedCatalogCheck = JSON.stringify({ STORE_LOCALES, BOUTIQUES, showcaseCatalog });
