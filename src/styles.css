@@ -84,6 +84,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   font-family: var(--font-sans);
   line-height: 1.6;
@@ -753,7 +757,291 @@ select:focus-visible {
 }
 
 /* ----------------------------------------------------------------------------
- * 8. FOOTER & MANDATORY FICTITIOUS ENTITIES DISCLAIMER
+ * 8. BOUTIQUE SUB-STORE CHROME, DIRECTORY GRID & BREADCRUMBS
+ * ---------------------------------------------------------------------------- */
+:root {
+  --boutique-accent: #3b82f6;
+}
+
+.site-header.has-active-boutique {
+  border-bottom: 2px solid var(--boutique-accent);
+}
+
+.brand-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.brand-logo-img {
+  height: 36px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5));
+}
+
+.brand-text-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.brand-title-main {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-sub-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--boutique-accent);
+}
+
+.back-all-stores-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.back-all-stores-btn:hover {
+  border-color: var(--boutique-accent);
+  color: #ffffff;
+}
+
+.breadcrumb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1.15rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.breadcrumb-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (prefers-color-scheme: dark) {
+  .breadcrumb-btn {
+    color: #7dd3fc;
+  }
+}
+
+.boutique-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--boutique-accent);
+  background: #090e1c;
+  color: #f8fafc;
+  padding: 2rem;
+  margin-bottom: 1.75rem;
+  box-shadow: 0 20px 50px -16px rgba(0, 0, 0, 0.7);
+}
+
+.boutique-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 25%;
+  opacity: 0.28;
+  filter: saturate(1.15);
+  pointer-events: none;
+}
+
+.boutique-hero-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, rgba(7, 11, 22, 0.96) 0%, rgba(7, 11, 22, 0.82) 55%, rgba(7, 11, 22, 0.64) 100%);
+  pointer-events: none;
+}
+
+.boutique-hero-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.boutique-hero-emblem-box {
+  width: 128px;
+  height: 128px;
+  border-radius: 1.1rem;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8rem;
+  flex-shrink: 0;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.boutique-hero-emblem-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.boutique-hero-copy {
+  flex: 1;
+  min-width: 250px;
+}
+
+.boutique-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.boutique-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.25rem;
+}
+
+.boutique-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 1.05rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.boutique-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--card-accent, var(--brand-primary));
+}
+
+.boutique-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.65rem;
+}
+
+.boutique-card-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 0.7rem;
+  background: #0b1120;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  flex-shrink: 0;
+}
+
+.boutique-card-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.boutique-card-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+  line-height: 1.22;
+  margin: 0;
+}
+
+.boutique-card-dept {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--card-accent, var(--brand-amber));
+  margin-bottom: 0.15rem;
+}
+
+.boutique-card-tagline {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin: 0 0 0.7rem;
+  line-height: 1.38;
+}
+
+.boutique-card-meta {
+  margin-top: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.product-boutique-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
+}
+
+.filter-pill.is-boutique-active,
+.filter-pill[aria-pressed="true"] {
+  border-color: var(--boutique-accent, var(--brand-primary));
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px var(--boutique-accent, var(--brand-primary));
+  font-weight: 800;
+}
+
+@media (prefers-color-scheme: dark) {
+  .filter-pill.is-boutique-active,
+  .filter-pill[aria-pressed="true"] {
+    background: #1e293b;
+    color: #ffffff;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * 9. FOOTER & MANDATORY FICTITIOUS ENTITIES DISCLAIMER
  * ---------------------------------------------------------------------------- */
 .site-footer {
   border-top: 1px solid var(--border-subtle);

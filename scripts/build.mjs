@@ -3,7 +3,7 @@
  * @license MIT
  * ============================================================================
  * READ-ALONG TEACHING OVERVIEW: subdomains/store/scripts/build.mjs
- * Property: https://store.raggiesoft.com (RaggieSoft Official Storefront)
+ * Property: https://store.raggiesoft.com (9-Language, 17-Boutique Storefront)
  * ============================================================================
  * WHAT THIS FILE IS:
  *   The complete zero-dependency Node.js ES Module Static Site Generator (SSG)
@@ -12,18 +12,22 @@
  *   `node:url`), it compiles pure static HTML, CSS, JS, JSON, and XML into
  *   `dist/` with zero third-party `npm` supply-chain surface.
  *
- * INPUTS & OUTPUTS:
- *   - Inputs:
- *       1. `src/data/fourthwall-catalog.json` (synced from Fourthwall's API)
- *       2. `raggiesoft-assets/engine-room-records/catalog.json` (used to build
- *          5-part Engine Room Records Lossless Studio Master layout samples)
- *       3. `src/styles.css` & `src/storefront-app.js`
- *   - Outputs (`dist/`):
- *       1. `dist/index.html` (Public "Coming Soon" Gate + `?preview=1` Live Storefront)
- *       2. `dist/support/index.html` (Order Support & Fourthwall Merchant-of-Record Info)
- *       3. `dist/products/<slug>/index.html` (Static SEO product pages for synced items)
- *       4. `dist/404.html`, `dist/api/catalog.json`, `dist/sitemap.xml`,
- *          `dist/robots.txt`, and `dist/726167676965736f6674696e6465786e.txt`
+ * KEY ARCHITECTURAL CAPABILITIES:
+ *   1. 9-Language RaggieSoft Network Synchronization:
+ *      Pre-renders root English (`en-us`) plus localized `/<locale>/` routes
+ *      for all 9 RaggieSoft Network languages (`en-us`, `x-valdauran`, `fr-ca`,
+ *      `en-gb`, `en-ca`, `de`, `fr`, `cs`, `la`), wired directly into the top
+ *      RaggieSoft Network Bar flag selector (`rs_valdaura_locale` cookie +
+ *      live `rs:locale-change` DOM events).
+ *   2. 17 Branded Artist & Universe Boutiques:
+ *      Pre-renders direct sub-store entry routes (`/boutique/<slug>/`) for all
+ *      9 Engine Room Records music acts, 5 literary/Crossroads worlds, and 3
+ *      games/ecosystem boutiques—each with its own emblem, accent theme, and
+ *      hero artwork.
+ *   3. Shared Content-Hashed Catalog Payload (`storefront-data.<hash>.js`):
+ *      Packs the 9-locale dictionary, 17-boutique taxonomy, and ~151-item
+ *      Preview Showcase Catalog into a single browser-cached asset instead of
+ *      repeating it inside every HTML file, keeping each HTML page ~14 KB!
  * ============================================================================
  */
 
@@ -34,35 +38,39 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SUPPORTED_LOCALE_CODES, STORE_LOCALES } from '../src/data/i18n-locales.mjs';
+import { BOUTIQUES, buildPreviewShowcaseCatalog } from '../src/data/boutiques-catalog.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 const srcRoot = path.join(projectRoot, 'src');
 const distRoot = path.join(projectRoot, 'dist');
 const catalogJsonPath = path.join(srcRoot, 'data/fourthwall-catalog.json');
-const errCatalogPath = path.resolve(
-  projectRoot,
-  '../../../raggiesoft-assets/engine-room-records/catalog.json'
-);
+const assetsRepoRoot = path.resolve(projectRoot, '../../../raggiesoft-assets');
+const errCatalogPath = path.join(assetsRepoRoot, 'engine-room-records/catalog.json');
 const ogScriptPath = path.join(__dirname, 'generate-og-cards.py');
+const mockupsScriptPath = path.join(__dirname, 'generate-preview-mockups.py');
 
 const SITE_ORIGIN = 'https://store.raggiesoft.com';
 const CDN_ORIGIN = 'https://assets.raggiesoft.com';
 const INDEXNOW_KEY = '726167676965736f6674696e6465786e';
-const NETWORK_ASSET_VERSION = '20261213b';
+const NETWORK_ASSET_VERSION = '20261213c';
 const GA_MEASUREMENT_ID = 'G-P9RG9JVYB6';
 
 const OG_HOME_IMAGE = `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-home.jpg`;
 const OG_SUPPORT_IMAGE = `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-support.jpg`;
 
-// Automatic zero-sparkle & consumer-friendly language guardrails
+// Automatic zero-sparkle, consumer-friendly language, & zero-secret guardrails
 const BANNED_SPARKLE_REGEX =
   /(?:\bph-(?:sparkles?|magic-wand)\b|\bfa-(?:[a-z0-9-]+-)?sparkles?\b|\bfa-stars\b|\bbi-stars\b|\blucide-sparkles?\b|\u2728)/u;
 const BANNED_CONSUMER_JARGON_REGEX =
-  /\b(?:AMD64|ARM64|x86_64|Inno\s+Setup|WebVTT|HUMAN_VERIFIED|Named\s+Pipes|Zero-Database|Flat-File|WCAG|Section\s+508|localStorage|prefers-color-scheme|Choose\s+Your\s+Own\s+Adventure|CYOA)\b/i;
+  /\b(?:AMD64|ARM64|x86_64|Inno\s+Setup|WebVTT|HUMAN_VERIFIED|Named\s+Pipes|Zero-Database|Flat-File|WCAG|Section\s+508|localStorage|prefers-color-scheme|Choose\s+Your\s+Own\s+Adventure|CYOA|\.7z)\b/i;
+const LEAKED_TOKEN_REGEX = /ptkn_[0-9a-f-]{16,}/i;
 
 /**
- * Escapes HTML special characters (`&`, `<`, `>`, `"`, `'`).
+ * Escapes HTML special characters (`&`, `<`, `>`, `"`, `'`) so dynamic text
+ * can never break HTML attributes or introduce XSS vectors.
  */
 function escapeHtml(value) {
   return String(value ?? '')
@@ -88,105 +96,75 @@ function clampMeta(raw, maxLen) {
 
 /**
  * Computes an 8-character SHA-256 content hash for immutable cache-busting
- * asset filenames (`styles.<hash>.css`, `storefront-app.<hash>.js`).
+ * asset filenames (`styles.<hash>.css`, `storefront-data.<hash>.js`,
+ * `storefront-app.<hash>.js`).
  */
 function shortHash(content) {
   return crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
 }
 
 /**
- * Builds 2 interactive 5-part Engine Room Records Lossless Studio Master
- * sample cards (`Crimson Node` & `Starfield Calibration`) from `catalog.json`
- * so `?preview=1` lets Michael inspect the exact preserved 5-part editorial
- * layout even when Fourthwall has 0 active products published!
+ * Builds `<link rel="alternate" hreflang="..." href="...">` tags for localized
+ * storefront routes (`/` and `/support`) so international search engines index
+ * all 8 standard language editions alongside `x-default`.
  */
-function buildBlueprintSamples() {
-  if (!fs.existsSync(errCatalogPath)) return [];
-  let errAlbums = [];
-  try {
-    errAlbums = JSON.parse(fs.readFileSync(errCatalogPath, 'utf-8'));
-  } catch {
-    return [];
+function renderHreflangLinks(baseRouteSuffix = '') {
+  const cleanSuffix = baseRouteSuffix === '/' ? '' : baseRouteSuffix;
+  const tags = [];
+  for (const code of SUPPORTED_LOCALE_CODES) {
+    if (code === 'x-valdauran') continue; // Private-use conlang tag omitted from standard search hreflang
+    const spec = STORE_LOCALES[code];
+    const hrefPath = code === 'en-us' ? cleanSuffix || '/' : `/${code}${cleanSuffix}`;
+    tags.push(
+      `  <link rel="alternate" hreflang="${escapeHtml(spec.htmlLang || code)}" href="${SITE_ORIGIN}${hrefPath}" />`
+    );
   }
-
-  const targetSlugs = ['2002-crimson-node', '2011-starfield-calibration'];
-  const samples = [];
-
-  for (const slug of targetSlugs) {
-    const album = errAlbums.find((a) => a.slug === slug);
-    if (!album) continue;
-    const playable = (album.tracks || []).filter((t) => t.isPlayable);
-    const olItems = playable
-      .map(
-        (t) =>
-          `<li><strong>${escapeHtml(t.title)}${t.version ? ` (${escapeHtml(t.version)})` : ''}</strong> &ndash; ${escapeHtml(t.duration || '0:00')}</li>`
-      )
-      .join('');
-
-    const descHtml = [
-      `<p><strong>Engine Room Records: Lossless Audio Division</strong></p>`,
-      `<p>Experience <em>${escapeHtml(album.title)}</em> exactly as it sounded on the studio monitors. This vault release contains the uncompressed, pristine studio master files for ${escapeHtml(album.artist)}&rsquo;s ${escapeHtml(album.year || '')} album.</p>`,
-      `<p>${escapeHtml(album.description || '')}</p>`,
-      `<p><strong>OFFICIAL TRACKLISTING</strong></p>`,
-      `<ol>${olItems}</ol>`,
-      `<p><strong>THE AUDIOPHILE PAYLOAD</strong></p>`,
-      `<ul>`,
-      `<li><strong>Lossless Masters:</strong> Pure, uncompressed WAV files for all ${playable.length} tracks, preserving the exact bit-depth and sample rate of the original studio masters.</li>`,
-      `<li><strong>The Master Booklet:</strong> Digital booklet featuring complete lyrics, liner notes, and production details.</li>`,
-      `<li><strong>Gallery Art:</strong> High-resolution 4K digital cover art.</li>`,
-      `</ul>`,
-      `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
-      `<p><em><strong>In-Universe:</strong> ${escapeHtml(album.artist)} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license.</em></p>`
-    ].join('\n');
-
-    samples.push({
-      id: `sample-${album.slug}`,
-      slug: `${album.slug}-studio-master-archive-wav`,
-      name: `${album.title} - Studio Master Archive (.wav)`,
-      descriptionHtml: descHtml,
-      available: true,
-      minPrice: 15,
-      currency: 'USD',
-      primaryImage: album.artwork || '',
-      variants: [{ id: '', name: 'Lossless WAV Archive', available: true, price: 15, currency: 'USD' }],
-      collections: [],
-      isSampleBlueprint: true
-    });
-  }
-
-  return samples;
+  tags.push(
+    `  <link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${cleanSuffix || '/'}" />`
+  );
+  return tags.join('\n');
 }
 
 /**
  * Renders the complete HTML5 document shell including:
  *   - OpenGraph & Twitter Card metadata (`<= 60` char title, `<= 155` char desc)
+ *   - Social Click-ID (`fbclid`, `igshid`, `ttclid`, etc.) GA4 attribution block
  *   - Shared RaggieSoft Network Bar (`raggiesoft-network.{css,js}`)
- *   - Single-row mobile header (`<header class="site-header" data-theme="dark">`)
- *     with `>= 44x44px` `.rs-mobile-header-toggle` and `#header-navigation-panel`
+ *   - Single-row responsive header (`<header class="site-header" data-theme="dark">`)
+ *     with dynamic Boutique Emblem swap slots, `>= 44x44px` `.rs-mobile-header-toggle`,
+ *     and collapsible `#header-navigation-panel`
  *   - Slide-out Fourthwall Shopping Bag drawer & Product Detail modal
  *   - Mandatory Fictitious Persons & Entities legal disclaimer
  */
 function renderDocumentShell({
+  localeCode = 'en-us',
   title,
   description,
   canonicalPath,
+  hreflangSuffix = null,
   ogImage = OG_HOME_IMAGE,
   robots = 'index, follow',
   currentNav = 'home',
   bodyHtml,
   cssHref,
-  jsHref,
-  clientConfigJson
+  dataJsHref,
+  appJsHref,
+  pageConfig = {}
 }) {
+  const loc = STORE_LOCALES[localeCode] || STORE_LOCALES['en-us'];
   const safeTitle = clampMeta(title, 60);
   const safeDesc = clampMeta(description, 155);
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === '/' ? '' : canonicalPath}`;
+  const homeHref = localeCode === 'en-us' ? '/' : `/${localeCode}`;
+  const supportHref = localeCode === 'en-us' ? '/support' : `/${localeCode}/support`;
+  const hreflangBlock = hreflangSuffix !== null ? `\n${renderHreflangLinks(hreflangSuffix)}` : '';
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Store',
-    name: 'RaggieSoft Official Storefront',
-    url: SITE_ORIGIN,
+    name: loc.brandTitle || 'RaggieSoft Official Storefront',
+    url: canonicalUrl,
+    inLanguage: loc.htmlLang || localeCode,
     description: safeDesc,
     brand: {
       '@type': 'Brand',
@@ -194,15 +172,29 @@ function renderDocumentShell({
     }
   });
 
+  const pageConfigJson = JSON.stringify({
+    defaultLocale: localeCode,
+    ...pageConfig
+  }).replace(/<\//g, '<\\/');
+
+  const htmlAttrs = [
+    `lang="${escapeHtml(loc.htmlLang || localeCode)}"`,
+    loc.suppressTranslate ? 'translate="no"' : '',
+    `data-site-locale="${escapeHtml(localeCode)}"`,
+    localeCode === 'en-us' ? 'data-is-root-default="true"' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html ${htmlAttrs}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(safeTitle)}</title>
   <meta name="description" content="${escapeHtml(safeDesc)}" />
   <meta name="robots" content="${escapeHtml(robots)}" />
-  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />${hreflangBlock}
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="RaggieSoft Storefront" />
@@ -281,14 +273,21 @@ function renderDocumentShell({
 
   <header class="site-header" data-theme="dark">
     <div class="header-inner">
-      <a href="/" class="brand-link">
-        <span class="brand-badge" aria-hidden="true">RS</span>
-        <span>RaggieSoft Store</span>
-      </a>
+      <div class="brand-group">
+        <a href="${escapeHtml(homeHref)}" class="brand-link" data-reset-all>
+          <span id="site-brand-badge" class="brand-badge" aria-hidden="true">RS</span>
+          <img id="site-brand-logo-img" class="brand-logo-img" src="" alt="" width="96" height="36" hidden />
+          <span class="brand-text-stack">
+            <span id="site-brand-title" class="brand-title-main">${escapeHtml(loc.brandTitle)}</span>
+            <span id="site-brand-sub" class="brand-sub-pill" hidden>${escapeHtml(loc.officialStoreSuffix)}</span>
+          </span>
+        </a>
+        <button type="button" id="header-back-all-stores" class="back-all-stores-btn" data-reset-all hidden>${escapeHtml(loc.backToAllStores)}</button>
+      </div>
 
       <div class="header-actions-mobile">
         <button type="button" class="bag-trigger-btn" data-open-bag hidden aria-label="Open Shopping Bag">
-          <span>Bag</span>
+          <span data-i18n="bagLabel">${escapeHtml(loc.bagLabel)}</span>
           <span class="bag-count-pill" data-bag-count>0</span>
         </button>
 
@@ -314,9 +313,9 @@ function renderDocumentShell({
 
       <div id="header-navigation-panel" class="nav-panel" data-rs-collapsible="true">
         <ul class="nav-list">
-          <li><a href="/" class="nav-link" ${currentNav === 'home' ? 'aria-current="page"' : ''}>Storefront</a></li>
-          <li><a href="/support" class="nav-link" ${currentNav === 'support' ? 'aria-current="page"' : ''}>Order Support &amp; FAQ</a></li>
-          <li><a href="https://music.raggiesoft.com" class="nav-link">Stream Free in The Listening Room ↗</a></li>
+          <li><a href="${escapeHtml(homeHref)}" class="nav-link" data-reset-all data-i18n="navStorefront" ${currentNav === 'home' ? 'aria-current="page"' : ''}>${escapeHtml(loc.navStorefront)}</a></li>
+          <li><a href="${escapeHtml(supportHref)}" class="nav-link" data-i18n="navSupport" ${currentNav === 'support' ? 'aria-current="page"' : ''}>${escapeHtml(loc.navSupport)}</a></li>
+          <li><a href="https://music.raggiesoft.com" class="nav-link" data-i18n="navListeningRoom">${escapeHtml(loc.navListeningRoom)}</a></li>
         </ul>
       </div>
     </div>
@@ -325,12 +324,13 @@ function renderDocumentShell({
   <div id="store-preview-ribbon" class="preview-ribbon" hidden role="region" aria-label="Storefront Preview Mode">
     <div class="preview-ribbon-inner">
       <div>
-        <strong>Preview Mode Active:</strong> You are viewing the live dynamic Fourthwall storefront while the public sees Coming Soon.
-        <span id="preview-sync-status" style="opacity:0.9;margin-left:0.35rem;"></span>
+        <strong data-i18n="previewRibbonLabel">${escapeHtml(loc.previewRibbonLabel)}</strong>
+        <span id="preview-mode-desc" style="margin-left:0.3rem;">${escapeHtml(loc.previewRibbonShowcase)}</span>
       </div>
       <div class="preview-ribbon-actions">
-        <button type="button" class="preview-mini-btn" data-action="refresh-fw-api">Refresh Fourthwall Feed</button>
-        <button type="button" class="preview-mini-btn" data-exit-preview>Exit Preview</button>
+        <button type="button" id="preview-toggle-source-btn" class="preview-mini-btn" data-action="toggle-catalog-source">${escapeHtml(loc.btnShowLiveFw)}</button>
+        <button type="button" class="preview-mini-btn" data-action="refresh-fw-api">&#8635; Fourthwall API</button>
+        <button type="button" class="preview-mini-btn" data-exit-preview data-i18n="btnExitPreview">${escapeHtml(loc.btnExitPreview)}</button>
       </div>
     </div>
   </div>
@@ -346,8 +346,8 @@ function renderDocumentShell({
   <div id="cart-drawer-backdrop" class="cart-drawer-backdrop" hidden role="dialog" aria-modal="true" aria-label="Shopping Bag">
     <aside class="cart-drawer">
       <div class="cart-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
-        <h2 style="margin:0;font-size:1.15rem;">Your Shopping Bag</h2>
-        <button type="button" class="btn" style="min-height:36px;padding:0.35rem 0.75rem;" data-close-bag aria-label="Close Shopping Bag">&times; Close</button>
+        <h2 style="margin:0;font-size:1.15rem;" data-i18n="bagTitle">${escapeHtml(loc.bagTitle)}</h2>
+        <button type="button" class="btn" style="min-height:36px;padding:0.35rem 0.75rem;" data-close-bag aria-label="Close Shopping Bag">&times; <span data-i18n="btnClose">${escapeHtml(loc.btnClose)}</span></button>
       </div>
       <div id="cart-items-mount" class="cart-items"></div>
       <div id="cart-footer-mount" class="cart-footer"></div>
@@ -356,18 +356,12 @@ function renderDocumentShell({
 
   <footer class="site-footer">
     <div class="footer-inner">
+      <div data-i18n="footerBrandNotice">${escapeHtml(loc.footerBrandNotice)}</div>
+      <div data-i18n="footerMorNotice">${escapeHtml(loc.footerMorNotice)}</div>
+      <div data-i18n="footerFictionNotice">${escapeHtml(loc.footerFictionNotice)}</div>
       <div>
-        <strong>RaggieSoft</strong>, <strong>RaggieSoft Media</strong>, <strong>Engine Room Records</strong>, <strong>Ocean View Archives</strong>, and <strong>RaggieSoft Story Crossroads</strong> are unincorporated personal brand names of <strong>Michael P. Ragsdale</strong>.
-      </div>
-      <div>
-        <strong>Merchant of Record Notice:</strong> All physical merchandise and paid digital master orders placed through this storefront are processed, taxed, fulfilled, and supported directly by <strong>Fourthwall Inc.</strong> as the independent legal Merchant of Record. RaggieSoft never collects or stores payment card numbers.
-      </div>
-      <div>
-        <strong>Work of Fiction Disclaimer:</strong> All characters, bands (including The Stardust Engine, Crimson Node, Fractured Prisms, The Paper Wall, Mana Canvas, Firelight, The Arctic Symphony Project, and The Hoshizora Ensemble), biographies, universities (CPI, VDU), corporations (Apex Records, OmniCorp), transit agencies, and narrative events across RaggieSoft works are fictitious. Any resemblance to actual persons, living or dead, or actual organizations is purely coincidental.
-      </div>
-      <div>
-        <a href="/">Storefront</a> &bull;
-        <a href="/support">Order Support &amp; Returns</a> &bull;
+        <a href="${escapeHtml(homeHref)}" data-i18n="navStorefront">${escapeHtml(loc.navStorefront)}</a> &bull;
+        <a href="${escapeHtml(supportHref)}" data-i18n="navSupport">${escapeHtml(loc.navSupport)}</a> &bull;
         <a href="https://music.raggiesoft.com">The Listening Room</a> &bull;
         <a href="https://raggiesoft.com/about/privacy">Privacy Policy</a> &bull;
         <a href="https://raggiesoft.com/about/terms">Terms of Use</a>
@@ -375,8 +369,9 @@ function renderDocumentShell({
     </div>
   </footer>
 
-  <script>window.__RS_STORE_CONFIG__ = ${clientConfigJson};</script>
-  <script src="${escapeHtml(jsHref)}" defer></script>
+  <script>window.__RS_STORE_PAGE__ = ${pageConfigJson};</script>
+  <script src="${escapeHtml(dataJsHref)}" defer></script>
+  <script src="${escapeHtml(appJsHref)}" defer></script>
   <script src="${CDN_ORIGIN}/common/js/raggiesoft-network.js?v=${NETWORK_ASSET_VERSION}" defer></script>
 </body>
 </html>
@@ -389,86 +384,70 @@ function renderDocumentShell({
   if (BANNED_CONSUMER_JARGON_REGEX.test(bodyWithoutScripts)) {
     throw new Error(`Banned technical jargon detected in consumer HTML on ${canonicalPath}`);
   }
+  if (LEAKED_TOKEN_REGEX.test(html)) {
+    throw new Error(`Storefront token detected in rendered HTML on ${canonicalPath}`);
+  }
 
   return html;
 }
 
-function renderHomeBody() {
+/**
+ * Renders the dual-mode Storefront Home body:
+ *   1. `#store-coming-soon-view` (visible to the public while `publicLive: false`,
+ *      fully tagged with `data-i18n` so clicking any Network Bar flag translates it live!)
+ *   2. `#store-live-catalog-view` (unlocked via `?preview=1` or `publicLive: true`,
+ *      mounting the 17-Boutique header/hero banner and filtered merchandise shelves).
+ */
+function renderHomeBody(loc, supportHref = '/support') {
   return `
     <section id="store-coming-soon-view" aria-labelledby="coming-soon-heading">
       <div class="hero-card">
-        <span class="eyebrow">RaggieSoft &amp; Engine Room Records • Official Storefront</span>
-        <h1 id="coming-soon-heading" class="hero-title">A Brand-New Storefront Is Coming Soon</h1>
-        <p class="hero-lead">
-          We are rebuilding the official RaggieSoft &amp; Engine Room Records shop from the ground up with fresh lossless studio master archives and physical apparel. While the new shelves are being stocked, every single album streams <strong>100% free in High Quality</strong> right inside The Listening Room.
-        </p>
+        <span class="eyebrow" data-i18n="comingSoonEyebrow">${escapeHtml(loc.comingSoonEyebrow)}</span>
+        <h1 id="coming-soon-heading" class="hero-title" data-i18n="comingSoonTitle">${escapeHtml(loc.comingSoonTitle)}</h1>
+        <p class="hero-lead" data-i18n="comingSoonLead">${escapeHtml(loc.comingSoonLead)}</p>
         <div class="btn-row">
-          <a href="https://music.raggiesoft.com" class="btn btn-primary">
-            Stream All 40 Albums Free in High Quality ↗
-          </a>
-          <a href="https://books.raggiesoft.com" class="btn">
-            Read Companion Novels in Book Reader ↗
-          </a>
-          <a href="/support" class="btn">
-            Need Help With a Previous Order?
-          </a>
+          <a href="https://music.raggiesoft.com" class="btn btn-primary" data-i18n="ctaStreamFree">${escapeHtml(loc.ctaStreamFree)}</a>
+          <a href="https://books.raggiesoft.com" class="btn" data-i18n="ctaReadBooks">${escapeHtml(loc.ctaReadBooks)}</a>
+          <a href="${escapeHtml(supportHref)}" class="btn" data-i18n="ctaOrderHelp">${escapeHtml(loc.ctaOrderHelp)}</a>
         </div>
       </div>
 
       <div class="info-grid">
         <article class="info-card">
-          <h2>Free High-Quality Music Streaming</h2>
-          <p>
-            All eight Engine Room Records bands now stream free in crisp 320 kbps High Quality (with automatic Data Saver protection on mobile connections) alongside synchronized lyrics and Story Cinema artwork at <a href="https://music.raggiesoft.com">music.raggiesoft.com</a>.
-          </p>
+          <h2 data-i18n="card1Title">${escapeHtml(loc.card1Title)}</h2>
+          <p data-i18n="card1Body">${escapeHtml(loc.card1Body)}</p>
         </article>
         <article class="info-card">
-          <h2>Lossless Studio Master Vault (In Preparation)</h2>
-          <p>
-            Our upcoming Audiophile Vault releases pair uncompressed studio WAV masters with full digital lyric and lore booklets and 4K cover artwork—fulfilled directly via Fourthwall.
-          </p>
+          <h2 data-i18n="card2Title">${escapeHtml(loc.card2Title)}</h2>
+          <p data-i18n="card2Body">${escapeHtml(loc.card2Body)}</p>
         </article>
         <article class="info-card">
-          <h2>Previous Order Support</h2>
-          <p>
-            Placed an order before our storefront refresh? All historical digital downloads, shipping tracking, and returns remain fully supported through our <a href="/support">Order Support &amp; FAQ</a> page.
-          </p>
+          <h2 data-i18n="card3Title">${escapeHtml(loc.card3Title)}</h2>
+          <p data-i18n="card3Body">${escapeHtml(loc.card3Body)}</p>
         </article>
       </div>
     </section>
 
-    <section id="store-live-catalog-view" hidden aria-labelledby="live-catalog-heading">
-      <div class="hero-card">
-        <span class="eyebrow">Engine Room Records &amp; RaggieSoft • Direct-to-Fan Catalog</span>
-        <h1 id="live-catalog-heading" class="hero-title">Official Merchandise &amp; Lossless Studio Vault</h1>
-        <p class="hero-lead">
-          Every full album already streams free in High Quality inside <a href="https://music.raggiesoft.com">The Listening Room</a>. Here you can collect uncompressed 24-bit/16-bit Studio Master (.wav) vault editions and official band apparel—fulfilled securely by Fourthwall as Merchant of Record.
-        </p>
-      </div>
-
+    <section id="store-live-catalog-view" hidden aria-label="Official Storefront Catalog">
+      <div id="dynamic-hero-mount"></div>
       <div id="dynamic-catalog-mount"></div>
     </section>
   `;
 }
 
-function renderSupportBody(checkoutDomain) {
+/**
+ * Renders the Order Support, Digital Downloads & Merchant-of-Record FAQ page.
+ */
+function renderSupportBody(checkoutDomain, loc, homeHref = '/') {
   return `
     <section class="hero-card" aria-labelledby="support-heading">
-      <span class="eyebrow">Customer Care • Fourthwall Merchant of Record</span>
-      <h1 id="support-heading" class="hero-title">Order Support, Digital Downloads &amp; Returns FAQ</h1>
-      <p class="hero-lead">
-        All physical merchandise and paid digital master archives ordered through <strong>store.raggiesoft.com</strong> are processed, taxed, shipped, and supported directly by <strong>Fourthwall Inc.</strong> as the legal Merchant of Record.
-      </p>
+      <span class="eyebrow" data-i18n="supportEyebrow">${escapeHtml(loc.supportEyebrow)}</span>
+      <h1 id="support-heading" class="hero-title" data-i18n="supportTitle">${escapeHtml(loc.supportTitle)}</h1>
+      <p class="hero-lead" data-i18n="supportLead">${escapeHtml(loc.supportLead)}</p>
       <div class="btn-row">
-        <a href="https://${escapeHtml(checkoutDomain)}/contact" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-          Contact Fourthwall Order Support ↗
-        </a>
-        <a href="https://${escapeHtml(checkoutDomain)}/pages/returns-faq" target="_blank" rel="noopener noreferrer" class="btn">
-          Fourthwall Returns &amp; Shipping FAQ ↗
-        </a>
-        <a href="/" class="btn">
-          &larr; Back to Storefront
-        </a>
+        <a href="https://${escapeHtml(checkoutDomain)}/contact" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="supportBtnContact">${escapeHtml(loc.supportBtnContact)}</a>
+        <a href="https://${escapeHtml(checkoutDomain)}/pages/returns-faq" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="supportBtnFaq">${escapeHtml(loc.supportBtnFaq)}</a>
+        <a href="${escapeHtml(homeHref)}" class="btn" data-i18n="supportBtnBack">${escapeHtml(loc.supportBtnBack)}</a>
       </div>
     </section>
 
@@ -548,12 +527,23 @@ function render404Body() {
 function buildSite() {
   const t0 = Date.now();
 
-  // 1. Render deterministic 1200x630 OpenGraph cards if Python + Pillow are available
-  if (fs.existsSync(ogScriptPath)) {
+  // 1. Ensure deterministic OpenGraph cards & Boutique/POD mockups exist in `raggiesoft-assets`
+  const ogHomeDiskPath = path.join(assetsRepoRoot, 'raggiesoft-store/images/og/og-store-home.jpg');
+  if (fs.existsSync(ogScriptPath) && (!fs.existsSync(ogHomeDiskPath) || process.argv.includes('--regen-assets'))) {
     spawnSync('python3', [ogScriptPath], { stdio: 'inherit' });
   }
+  const sampleLogoDiskPath = path.join(
+    assetsRepoRoot,
+    'raggiesoft-store/images/boutique-logos/raggiesoft.png'
+  );
+  if (
+    fs.existsSync(mockupsScriptPath) &&
+    (!fs.existsSync(sampleLogoDiskPath) || process.argv.includes('--regen-assets'))
+  ) {
+    spawnSync('python3', [mockupsScriptPath], { stdio: 'inherit' });
+  }
 
-  // 2. Load Fourthwall catalog snapshot + 5-part blueprint preview samples
+  // 2. Load Fourthwall catalog snapshot + Engine Room Records master discography
   const snapshot = fs.existsSync(catalogJsonPath)
     ? JSON.parse(fs.readFileSync(catalogJsonPath, 'utf-8'))
     : {
@@ -564,7 +554,27 @@ function buildSite() {
         products: []
       };
 
-  const blueprintSamples = buildBlueprintSamples();
+  let errAlbums = [];
+  if (fs.existsSync(errCatalogPath)) {
+    try {
+      errAlbums = JSON.parse(fs.readFileSync(errCatalogPath, 'utf-8'));
+    } catch {
+      errAlbums = [];
+    }
+  }
+  const showcaseCatalog = buildPreviewShowcaseCatalog(errAlbums);
+
+  // Guardrail check on dynamic catalog descriptions before emitting bundle
+  const serializedCatalogCheck = JSON.stringify({ STORE_LOCALES, BOUTIQUES, showcaseCatalog });
+  if (BANNED_SPARKLE_REGEX.test(serializedCatalogCheck)) {
+    throw new Error('Banned sparkle glyph detected inside i18n-locales or boutiques-catalog!');
+  }
+  if (BANNED_CONSUMER_JARGON_REGEX.test(serializedCatalogCheck)) {
+    throw new Error('Banned technical jargon detected inside i18n-locales or boutiques-catalog!');
+  }
+  if (LEAKED_TOKEN_REGEX.test(serializedCatalogCheck)) {
+    throw new Error('Storefront token detected inside catalog data!');
+  }
 
   // 3. Clean & scaffold `dist/`
   fs.rmSync(distRoot, { recursive: true, force: true });
@@ -572,67 +582,128 @@ function buildSite() {
   fs.mkdirSync(path.join(distRoot, 'support'), { recursive: true });
   fs.mkdirSync(path.join(distRoot, 'api'), { recursive: true });
 
-  // 4. Write content-hashed CSS & JS bundles
+  // 4. Write content-hashed CSS, Shared Data Bundle, & App Controller JS
   const rawCss = fs.readFileSync(path.join(srcRoot, 'styles.css'), 'utf-8');
-  const rawJs = fs.readFileSync(path.join(srcRoot, 'storefront-app.js'), 'utf-8');
-  const cssFile = `styles.${shortHash(rawCss)}.css`;
-  const jsFile = `storefront-app.${shortHash(rawJs)}.js`;
-  fs.writeFileSync(path.join(distRoot, 'assets', cssFile), rawCss, 'utf-8');
-  fs.writeFileSync(path.join(distRoot, 'assets', jsFile), rawJs, 'utf-8');
+  const rawAppJs = fs.readFileSync(path.join(srcRoot, 'storefront-app.js'), 'utf-8');
 
-  const cssHref = `/assets/${cssFile}`;
-  const jsHref = `/assets/${jsFile}`;
-
-  const clientConfigJson = JSON.stringify({
+  const sharedConfigPayload = JSON.stringify({
     publicLive: Boolean(snapshot.publicLive),
+    defaultLocale: 'en-us',
+    initialBoutique: 'all',
+    initialDepartment: 'all',
+    initialType: 'all',
     apiProxyBase: snapshot.apiProxyBase || '/api/fourthwall',
     checkoutDomain: snapshot.checkoutDomain || 'raggiesoft-shop.fourthwall.com',
-    initialCollections: snapshot.collections || [],
+    locales: STORE_LOCALES,
+    boutiques: BOUTIQUES,
     initialProducts: snapshot.products || [],
-    blueprintSamples
+    showcaseCatalog
   }).replace(/<\//g, '<\\/');
 
-  // 5. Render `/` (Storefront Home / Coming Soon + ?preview=1 Live Storefront)
-  const sitemapRoutes = ['/', '/support'];
+  const rawDataJs = `/* Generated by subdomains/store/scripts/build.mjs — Shared 9-Locale + 17-Boutique Catalog Data */\nwindow.__RS_STORE_CONFIG__ = Object.assign(${sharedConfigPayload}, window.__RS_STORE_PAGE__ || {});\n`;
 
-  fs.writeFileSync(
-    path.join(distRoot, 'index.html'),
-    renderDocumentShell({
-      title: snapshot.publicLive
-        ? 'RaggieSoft Storefront | Official Merch & Studio Masters'
-        : 'Official Storefront (Coming Soon) | RaggieSoft',
-      description:
-        'Official RaggieSoft & Engine Room Records storefront for lossless WAV studio master archives and apparel, fulfilled by Fourthwall.',
-      canonicalPath: '/',
-      ogImage: OG_HOME_IMAGE,
-      currentNav: 'home',
-      bodyHtml: renderHomeBody(),
-      cssHref,
-      jsHref,
-      clientConfigJson
-    }),
-    'utf-8'
-  );
+  const cssFile = `styles.${shortHash(rawCss)}.css`;
+  const dataJsFile = `storefront-data.${shortHash(rawDataJs)}.js`;
+  const appJsFile = `storefront-app.${shortHash(rawAppJs)}.js`;
 
-  // 6. Render `/support`
-  fs.writeFileSync(
-    path.join(distRoot, 'support/index.html'),
-    renderDocumentShell({
-      title: 'Order Support & Returns FAQ | RaggieSoft Storefront',
-      description:
-        'Order tracking, digital download help, and returns FAQ for RaggieSoft Storefront purchases fulfilled by Fourthwall Inc.',
-      canonicalPath: '/support',
-      ogImage: OG_SUPPORT_IMAGE,
-      currentNav: 'support',
-      bodyHtml: renderSupportBody(snapshot.checkoutDomain || 'raggiesoft-shop.fourthwall.com'),
-      cssHref,
-      jsHref,
-      clientConfigJson
-    }),
-    'utf-8'
-  );
+  fs.writeFileSync(path.join(distRoot, 'assets', cssFile), rawCss, 'utf-8');
+  fs.writeFileSync(path.join(distRoot, 'assets', dataJsFile), rawDataJs, 'utf-8');
+  fs.writeFileSync(path.join(distRoot, 'assets', appJsFile), rawAppJs, 'utf-8');
 
-  // 7. Pre-render `/products/<slug>/index.html` for any active synced products
+  const cssHref = `/assets/${cssFile}`;
+  const dataJsHref = `/assets/${dataJsFile}`;
+  const appJsHref = `/assets/${appJsFile}`;
+  const checkoutDomain = snapshot.checkoutDomain || 'raggiesoft-shop.fourthwall.com';
+
+  // 5. Render Home & Support across all 9 RaggieSoft Network Locales
+  const sitemapRoutes = [];
+
+  for (const localeCode of SUPPORTED_LOCALE_CODES) {
+    const loc = STORE_LOCALES[localeCode];
+    const isRoot = localeCode === 'en-us';
+    const homeRoute = isRoot ? '/' : `/${localeCode}`;
+    const supportRoute = isRoot ? '/support' : `/${localeCode}/support`;
+    const homeOutDir = isRoot ? distRoot : path.join(distRoot, localeCode);
+    const supportOutDir = path.join(homeOutDir, 'support');
+
+    fs.mkdirSync(homeOutDir, { recursive: true });
+    fs.mkdirSync(supportOutDir, { recursive: true });
+
+    sitemapRoutes.push(homeRoute, supportRoute);
+
+    fs.writeFileSync(
+      path.join(homeOutDir, 'index.html'),
+      renderDocumentShell({
+        localeCode,
+        title: snapshot.publicLive
+          ? `${loc.brandTitle} | ${loc.officialStoreSuffix}`
+          : `${loc.comingSoonTitle} | RaggieSoft`,
+        description: loc.comingSoonLead,
+        canonicalPath: homeRoute,
+        hreflangSuffix: '/',
+        ogImage: OG_HOME_IMAGE,
+        currentNav: 'home',
+        bodyHtml: renderHomeBody(loc, supportRoute),
+        cssHref,
+        dataJsHref,
+        appJsHref,
+        pageConfig: { initialBoutique: 'all', initialDepartment: 'all', initialType: 'all' }
+      }),
+      'utf-8'
+    );
+
+    fs.writeFileSync(
+      path.join(supportOutDir, 'index.html'),
+      renderDocumentShell({
+        localeCode,
+        title: `${loc.navSupport} | ${loc.brandTitle}`,
+        description: loc.supportLead,
+        canonicalPath: supportRoute,
+        hreflangSuffix: '/support',
+        ogImage: OG_SUPPORT_IMAGE,
+        currentNav: 'support',
+        bodyHtml: renderSupportBody(checkoutDomain, loc, homeRoute),
+        cssHref,
+        dataJsHref,
+        appJsHref,
+        pageConfig: {}
+      }),
+      'utf-8'
+    );
+  }
+
+  // 6. Pre-render `/boutique/<slug>/index.html` for all 17 Branded Artist & Universe Boutiques
+  for (const boutique of BOUTIQUES) {
+    const bDir = path.join(distRoot, 'boutique', boutique.slug);
+    fs.mkdirSync(bDir, { recursive: true });
+    const bRoute = `/boutique/${boutique.slug}`;
+    if (snapshot.publicLive) sitemapRoutes.push(bRoute);
+
+    fs.writeFileSync(
+      path.join(bDir, 'index.html'),
+      renderDocumentShell({
+        localeCode: 'en-us',
+        title: `${boutique.name} • Official Store | RaggieSoft`,
+        description: boutique.summary,
+        canonicalPath: bRoute,
+        ogImage: boutique.heroUrl || OG_HOME_IMAGE,
+        robots: snapshot.publicLive ? 'index, follow' : 'noindex, follow',
+        currentNav: 'home',
+        bodyHtml: renderHomeBody(STORE_LOCALES['en-us'], '/support'),
+        cssHref,
+        dataJsHref,
+        appJsHref,
+        pageConfig: {
+          initialBoutique: boutique.slug,
+          initialDepartment: boutique.department,
+          initialType: 'all'
+        }
+      }),
+      'utf-8'
+    );
+  }
+
+  // 7. Pre-render `/products/<slug>/index.html` for any active synced Fourthwall products
   for (const prod of snapshot.products || []) {
     if (!prod.slug) continue;
     const pDir = path.join(distRoot, 'products', prod.slug);
@@ -642,6 +713,7 @@ function buildSite() {
     fs.writeFileSync(
       path.join(pDir, 'index.html'),
       renderDocumentShell({
+        localeCode: 'en-us',
         title: `${prod.name} | RaggieSoft Store`,
         description: `Official Engine Room Records & RaggieSoft release: ${prod.name}, fulfilled securely via Fourthwall.`,
         canonicalPath: routePath,
@@ -650,8 +722,9 @@ function buildSite() {
         currentNav: 'home',
         bodyHtml: renderProductPageBody(prod),
         cssHref,
-        jsHref,
-        clientConfigJson
+        dataJsHref,
+        appJsHref,
+        pageConfig: {}
       }),
       'utf-8'
     );
@@ -661,6 +734,7 @@ function buildSite() {
   fs.writeFileSync(
     path.join(distRoot, '404.html'),
     renderDocumentShell({
+      localeCode: 'en-us',
       title: 'Page Not Found | RaggieSoft Storefront',
       description: 'The requested RaggieSoft Storefront page could not be found.',
       canonicalPath: '/404',
@@ -668,8 +742,9 @@ function buildSite() {
       currentNav: '',
       bodyHtml: render404Body(),
       cssHref,
-      jsHref,
-      clientConfigJson
+      dataJsHref,
+      appJsHref,
+      pageConfig: {}
     }),
     'utf-8'
   );
@@ -681,9 +756,11 @@ function buildSite() {
       {
         publicLive: Boolean(snapshot.publicLive),
         syncedAt: snapshot.syncedAt,
-        productCount: (snapshot.products || []).length,
-        collectionCount: (snapshot.collections || []).length,
-        collections: snapshot.collections || [],
+        supportedLocales: SUPPORTED_LOCALE_CODES,
+        boutiqueCount: BOUTIQUES.length,
+        showcaseItemCount: showcaseCatalog.length,
+        liveProductCount: (snapshot.products || []).length,
+        boutiques: BOUTIQUES,
         products: snapshot.products || []
       },
       null,
@@ -712,7 +789,7 @@ function buildSite() {
   fs.writeFileSync(path.join(distRoot, `${INDEXNOW_KEY}.txt`), `${INDEXNOW_KEY}\n`, 'utf-8');
 
   console.log(
-    `✅ [store.raggiesoft.com] Built ${sitemapRoutes.length} canonical route(s) (${(snapshot.products || []).length} active Fourthwall product(s), ${blueprintSamples.length} blueprint sample(s)) into dist/ in ${Date.now() - t0}ms.`
+    `✅ [store.raggiesoft.com] Built ${SUPPORTED_LOCALE_CODES.length} locales, ${BOUTIQUES.length} branded boutiques, and ${showcaseCatalog.length} preview showcase items (${(snapshot.products || []).length} live Fourthwall items) into dist/ in ${Date.now() - t0}ms.`
   );
 }
 
@@ -727,7 +804,7 @@ function startLocalServer(port = 4188) {
   };
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url || '/', `http://127.0.0.1:${port}`);
-    let rel = decodeURIComponent(u.pathname);
+    const rel = decodeURIComponent(u.pathname);
     let candidate = path.join(distRoot, rel);
     if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
       candidate = path.join(candidate, 'index.html');

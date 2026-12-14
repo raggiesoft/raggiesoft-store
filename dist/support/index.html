@@ -1,30 +1,39 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US" data-site-locale="en-us" data-is-root-default="true">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Order Support &amp; Returns FAQ | RaggieSoft Storefront</title>
-  <meta name="description" content="Order tracking, digital download help, and returns FAQ for RaggieSoft Storefront purchases fulfilled by Fourthwall Inc." />
+  <title>Order Support &amp; FAQ | RaggieSoft Store</title>
+  <meta name="description" content="All physical merchandise and paid digital master archives ordered through store.raggiesoft.com are processed, taxed, shipped, and supported directly by…" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://store.raggiesoft.com/support" />
+  <link rel="alternate" hreflang="en-US" href="https://store.raggiesoft.com/support" />
+  <link rel="alternate" hreflang="fr-CA" href="https://store.raggiesoft.com/fr-ca/support" />
+  <link rel="alternate" hreflang="en-GB" href="https://store.raggiesoft.com/en-gb/support" />
+  <link rel="alternate" hreflang="en-CA" href="https://store.raggiesoft.com/en-ca/support" />
+  <link rel="alternate" hreflang="de" href="https://store.raggiesoft.com/de/support" />
+  <link rel="alternate" hreflang="fr" href="https://store.raggiesoft.com/fr/support" />
+  <link rel="alternate" hreflang="cs" href="https://store.raggiesoft.com/cs/support" />
+  <link rel="alternate" hreflang="la" href="https://store.raggiesoft.com/la/support" />
+  <link rel="alternate" hreflang="x-default" href="https://store.raggiesoft.com/support" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="RaggieSoft Storefront" />
-  <meta property="og:title" content="Order Support &amp; Returns FAQ | RaggieSoft Storefront" />
-  <meta property="og:description" content="Order tracking, digital download help, and returns FAQ for RaggieSoft Storefront purchases fulfilled by Fourthwall Inc." />
+  <meta property="og:title" content="Order Support &amp; FAQ | RaggieSoft Store" />
+  <meta property="og:description" content="All physical merchandise and paid digital master archives ordered through store.raggiesoft.com are processed, taxed, shipped, and supported directly by…" />
   <meta property="og:url" content="https://store.raggiesoft.com/support" />
   <meta property="og:image" content="https://assets.raggiesoft.com/raggiesoft-store/images/og/og-store-support.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Order Support &amp; Returns FAQ | RaggieSoft Storefront" />
-  <meta name="twitter:description" content="Order tracking, digital download help, and returns FAQ for RaggieSoft Storefront purchases fulfilled by Fourthwall Inc." />
+  <meta name="twitter:title" content="Order Support &amp; FAQ | RaggieSoft Store" />
+  <meta name="twitter:description" content="All physical merchandise and paid digital master archives ordered through store.raggiesoft.com are processed, taxed, shipped, and supported directly by…" />
   <meta name="twitter:image" content="https://assets.raggiesoft.com/raggiesoft-store/images/og/og-store-support.jpg" />
 
   <link rel="icon" type="image/png" href="https://assets.raggiesoft.com/common/images/favicon.png" />
-  <link rel="stylesheet" href="https://assets.raggiesoft.com/common/css/raggiesoft-network.css?v=20261213b" />
-  <link rel="stylesheet" href="/assets/styles.10faf61a.css" />
+  <link rel="stylesheet" href="https://assets.raggiesoft.com/common/css/raggiesoft-network.css?v=20261213c" />
+  <link rel="stylesheet" href="/assets/styles.5eef0e27.css" />
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-P9RG9JVYB6"></script>
   <script>
@@ -64,7 +73,7 @@
       if (socialEvt) gtag('event', 'social_click_arrival', socialEvt);
     })();
   </script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"RaggieSoft Official Storefront","url":"https://store.raggiesoft.com","description":"Order tracking, digital download help, and returns FAQ for RaggieSoft Storefront purchases fulfilled by Fourthwall Inc.","brand":{"@type":"Brand","name":"RaggieSoft & Engine Room Records"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Store","name":"RaggieSoft Store","url":"https://store.raggiesoft.com/support","inLanguage":"en-US","description":"All physical merchandise and paid digital master archives ordered through store.raggiesoft.com are processed, taxed, shipped, and supported directly by…","brand":{"@type":"Brand","name":"RaggieSoft & Engine Room Records"}}</script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -85,14 +94,21 @@
 
   <header class="site-header" data-theme="dark">
     <div class="header-inner">
-      <a href="/" class="brand-link">
-        <span class="brand-badge" aria-hidden="true">RS</span>
-        <span>RaggieSoft Store</span>
-      </a>
+      <div class="brand-group">
+        <a href="/" class="brand-link" data-reset-all>
+          <span id="site-brand-badge" class="brand-badge" aria-hidden="true">RS</span>
+          <img id="site-brand-logo-img" class="brand-logo-img" src="" alt="" width="96" height="36" hidden />
+          <span class="brand-text-stack">
+            <span id="site-brand-title" class="brand-title-main">RaggieSoft Store</span>
+            <span id="site-brand-sub" class="brand-sub-pill" hidden>Official Store</span>
+          </span>
+        </a>
+        <button type="button" id="header-back-all-stores" class="back-all-stores-btn" data-reset-all hidden>← All Boutiques</button>
+      </div>
 
       <div class="header-actions-mobile">
         <button type="button" class="bag-trigger-btn" data-open-bag hidden aria-label="Open Shopping Bag">
-          <span>Bag</span>
+          <span data-i18n="bagLabel">Bag</span>
           <span class="bag-count-pill" data-bag-count>0</span>
         </button>
 
@@ -118,9 +134,9 @@
 
       <div id="header-navigation-panel" class="nav-panel" data-rs-collapsible="true">
         <ul class="nav-list">
-          <li><a href="/" class="nav-link" >Storefront</a></li>
-          <li><a href="/support" class="nav-link" aria-current="page">Order Support &amp; FAQ</a></li>
-          <li><a href="https://music.raggiesoft.com" class="nav-link">Stream Free in The Listening Room ↗</a></li>
+          <li><a href="/" class="nav-link" data-reset-all data-i18n="navStorefront" >Storefront</a></li>
+          <li><a href="/support" class="nav-link" data-i18n="navSupport" aria-current="page">Order Support &amp; FAQ</a></li>
+          <li><a href="https://music.raggiesoft.com" class="nav-link" data-i18n="navListeningRoom">Stream Free in The Listening Room ↗</a></li>
         </ul>
       </div>
     </div>
@@ -129,12 +145,13 @@
   <div id="store-preview-ribbon" class="preview-ribbon" hidden role="region" aria-label="Storefront Preview Mode">
     <div class="preview-ribbon-inner">
       <div>
-        <strong>Preview Mode Active:</strong> You are viewing the live dynamic Fourthwall storefront while the public sees Coming Soon.
-        <span id="preview-sync-status" style="opacity:0.9;margin-left:0.35rem;"></span>
+        <strong data-i18n="previewRibbonLabel">Preview Mode Active:</strong>
+        <span id="preview-mode-desc" style="margin-left:0.3rem;">Viewing the 17-Boutique Preview Showcase Catalog while the public sees Coming Soon.</span>
       </div>
       <div class="preview-ribbon-actions">
-        <button type="button" class="preview-mini-btn" data-action="refresh-fw-api">Refresh Fourthwall Feed</button>
-        <button type="button" class="preview-mini-btn" data-exit-preview>Exit Preview</button>
+        <button type="button" id="preview-toggle-source-btn" class="preview-mini-btn" data-action="toggle-catalog-source">View Raw Fourthwall API (0)</button>
+        <button type="button" class="preview-mini-btn" data-action="refresh-fw-api">&#8635; Fourthwall API</button>
+        <button type="button" class="preview-mini-btn" data-exit-preview data-i18n="btnExitPreview">Exit Preview</button>
       </div>
     </div>
   </div>
@@ -142,21 +159,13 @@
   <main id="main-content" class="main-container">
     
     <section class="hero-card" aria-labelledby="support-heading">
-      <span class="eyebrow">Customer Care • Fourthwall Merchant of Record</span>
-      <h1 id="support-heading" class="hero-title">Order Support, Digital Downloads &amp; Returns FAQ</h1>
-      <p class="hero-lead">
-        All physical merchandise and paid digital master archives ordered through <strong>store.raggiesoft.com</strong> are processed, taxed, shipped, and supported directly by <strong>Fourthwall Inc.</strong> as the legal Merchant of Record.
-      </p>
+      <span class="eyebrow" data-i18n="supportEyebrow">Customer Care • Fourthwall Merchant of Record</span>
+      <h1 id="support-heading" class="hero-title" data-i18n="supportTitle">Order Support, Digital Downloads &amp; Returns FAQ</h1>
+      <p class="hero-lead" data-i18n="supportLead">All physical merchandise and paid digital master archives ordered through store.raggiesoft.com are processed, taxed, shipped, and supported directly by Fourthwall Inc. as the legal Merchant of Record.</p>
       <div class="btn-row">
-        <a href="https://raggiesoft-shop.fourthwall.com/contact" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-          Contact Fourthwall Order Support ↗
-        </a>
-        <a href="https://raggiesoft-shop.fourthwall.com/pages/returns-faq" target="_blank" rel="noopener noreferrer" class="btn">
-          Fourthwall Returns &amp; Shipping FAQ ↗
-        </a>
-        <a href="/" class="btn">
-          &larr; Back to Storefront
-        </a>
+        <a href="https://raggiesoft-shop.fourthwall.com/contact" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="supportBtnContact">Contact Fourthwall Order Support ↗</a>
+        <a href="https://raggiesoft-shop.fourthwall.com/pages/returns-faq" target="_blank" rel="noopener noreferrer" class="btn" data-i18n="supportBtnFaq">Fourthwall Returns &amp; Shipping FAQ ↗</a>
+        <a href="/" class="btn" data-i18n="supportBtnBack">← Back to Storefront</a>
       </div>
     </section>
 
@@ -190,8 +199,8 @@
   <div id="cart-drawer-backdrop" class="cart-drawer-backdrop" hidden role="dialog" aria-modal="true" aria-label="Shopping Bag">
     <aside class="cart-drawer">
       <div class="cart-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
-        <h2 style="margin:0;font-size:1.15rem;">Your Shopping Bag</h2>
-        <button type="button" class="btn" style="min-height:36px;padding:0.35rem 0.75rem;" data-close-bag aria-label="Close Shopping Bag">&times; Close</button>
+        <h2 style="margin:0;font-size:1.15rem;" data-i18n="bagTitle">Your Shopping Bag</h2>
+        <button type="button" class="btn" style="min-height:36px;padding:0.35rem 0.75rem;" data-close-bag aria-label="Close Shopping Bag">&times; <span data-i18n="btnClose">Close</span></button>
       </div>
       <div id="cart-items-mount" class="cart-items"></div>
       <div id="cart-footer-mount" class="cart-footer"></div>
@@ -200,18 +209,12 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
+      <div data-i18n="footerBrandNotice">RaggieSoft, RaggieSoft Media, Engine Room Records, Ocean View Archives, and RaggieSoft Story Crossroads are unincorporated personal brand names of Michael P. Ragsdale.</div>
+      <div data-i18n="footerMorNotice">Merchant of Record Notice: All physical merchandise and paid digital master orders placed through this storefront are processed, taxed, fulfilled, and supported directly by Fourthwall Inc. as the independent legal Merchant of Record. RaggieSoft never collects or stores payment card numbers.</div>
+      <div data-i18n="footerFictionNotice">Work of Fiction Disclaimer: All characters, bands (including The Stardust Engine, Crimson Node, Fractured Prisms, The Paper Wall, Mana Canvas, Firelight, The Arctic Symphony Project, and The Hoshizora Ensemble), biographies, universities (CPI, VDU), corporations (Apex Records, OmniCorp), transit agencies, and narrative events across RaggieSoft works are fictitious.</div>
       <div>
-        <strong>RaggieSoft</strong>, <strong>RaggieSoft Media</strong>, <strong>Engine Room Records</strong>, <strong>Ocean View Archives</strong>, and <strong>RaggieSoft Story Crossroads</strong> are unincorporated personal brand names of <strong>Michael P. Ragsdale</strong>.
-      </div>
-      <div>
-        <strong>Merchant of Record Notice:</strong> All physical merchandise and paid digital master orders placed through this storefront are processed, taxed, fulfilled, and supported directly by <strong>Fourthwall Inc.</strong> as the independent legal Merchant of Record. RaggieSoft never collects or stores payment card numbers.
-      </div>
-      <div>
-        <strong>Work of Fiction Disclaimer:</strong> All characters, bands (including The Stardust Engine, Crimson Node, Fractured Prisms, The Paper Wall, Mana Canvas, Firelight, The Arctic Symphony Project, and The Hoshizora Ensemble), biographies, universities (CPI, VDU), corporations (Apex Records, OmniCorp), transit agencies, and narrative events across RaggieSoft works are fictitious. Any resemblance to actual persons, living or dead, or actual organizations is purely coincidental.
-      </div>
-      <div>
-        <a href="/">Storefront</a> &bull;
-        <a href="/support">Order Support &amp; Returns</a> &bull;
+        <a href="/" data-i18n="navStorefront">Storefront</a> &bull;
+        <a href="/support" data-i18n="navSupport">Order Support &amp; FAQ</a> &bull;
         <a href="https://music.raggiesoft.com">The Listening Room</a> &bull;
         <a href="https://raggiesoft.com/about/privacy">Privacy Policy</a> &bull;
         <a href="https://raggiesoft.com/about/terms">Terms of Use</a>
@@ -219,8 +222,9 @@
     </div>
   </footer>
 
-  <script>window.__RS_STORE_CONFIG__ = {"publicLive":false,"apiProxyBase":"/api/fourthwall","checkoutDomain":"raggiesoft-shop.fourthwall.com","initialCollections":[],"initialProducts":[],"blueprintSamples":[{"id":"sample-2002-crimson-node","slug":"2002-crimson-node-studio-master-archive-wav","name":"Crimson Node - Studio Master Archive (.wav)","descriptionHtml":"<p><strong>Engine Room Records: Lossless Audio Division<\/strong><\/p>\n<p>Experience <em>Crimson Node<\/em> exactly as it sounded on the studio monitors. This vault release contains the uncompressed, pristine studio master files for Crimson Node&rsquo;s 2002 album.<\/p>\n<p>Recorded entirely in the heavily modified, sound-dampened Garage Studio of the Kids House in Albemarle County, Virginia, Crimson Node is the self-titled debut album of the Miller family&#39;s collaborative 1980s-inspired synth-prog and arena rock project.<\/p>\n<p><strong>OFFICIAL TRACKLISTING<\/strong><\/p>\n<ol><li><strong>The Flight Path<\/strong> &ndash; 5:39<\/li><li><strong>Crimson Node<\/strong> &ndash; 4:14<\/li><li><strong>Player Two<\/strong> &ndash; 5:04<\/li><li><strong>The Illusion: Syntax Error<\/strong> &ndash; 4:42<\/li><li><strong>The Weighted Blankets<\/strong> &ndash; 3:51<\/li><li><strong>Quality of Service<\/strong> &ndash; 3:29<\/li><li><strong>Terminal State<\/strong> &ndash; 4:29<\/li><li><strong>Unhandled Exception<\/strong> &ndash; 4:24<\/li><li><strong>Paired Devices<\/strong> &ndash; 3:49<\/li><li><strong>One of the Girls<\/strong> &ndash; 4:19<\/li><li><strong>Sarah and Shiloh<\/strong> &ndash; 5:50<\/li><li><strong>The Ejection: Honey Chicken<\/strong> &ndash; 4:18<\/li><li><strong>The Vivarium<\/strong> &ndash; 4:09<\/li><li><strong>The Clearance Protocol<\/strong> &ndash; 4:55<\/li><li><strong>Safe Mode: The Gymnastic Mat<\/strong> &ndash; 4:59<\/li><\/ol>\n<p><strong>THE AUDIOPHILE PAYLOAD<\/strong><\/p>\n<ul>\n<li><strong>Lossless Masters:<\/strong> Pure, uncompressed WAV files for all 15 tracks, preserving the exact bit-depth and sample rate of the original studio masters.<\/li>\n<li><strong>The Master Booklet:<\/strong> Digital booklet featuring complete lyrics, liner notes, and production details.<\/li>\n<li><strong>Gallery Art:<\/strong> High-resolution 4K digital cover art.<\/li>\n<\/ul>\n<p><strong><span style=\"color: #ffc107;\">⚠<\/span> ARCHIVIST &amp; META NOTE:<\/strong><\/p>\n<p><em><strong>In-Universe:<\/strong> Crimson Node is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:<\/strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license.<\/em><\/p>","available":true,"minPrice":15,"currency":"USD","primaryImage":"https://assets.raggiesoft.com/engine-room-records/artists/crimson-node/2002-crimson-node/album-art.jpg","variants":[{"id":"","name":"Lossless WAV Archive","available":true,"price":15,"currency":"USD"}],"collections":[],"isSampleBlueprint":true},{"id":"sample-2011-starfield-calibration","slug":"2011-starfield-calibration-studio-master-archive-wav","name":"Starfield Calibration - Studio Master Archive (.wav)","descriptionHtml":"<p><strong>Engine Room Records: Lossless Audio Division<\/strong><\/p>\n<p>Experience <em>Starfield Calibration<\/em> exactly as it sounded on the studio monitors. This vault release contains the uncompressed, pristine studio master files for The Stardust Engine&rsquo;s 2011 album.<\/p>\n<p>Released on Tuesday, October 18, 2011—at the midpoint of the band&#39;s Burnout Hiatus and on the exact 25th Anniversary of &#39;Ignition (The Forger&#39;s Call)&#39; making its thunderous Saturday night debut inside The Crucible on October 18, 1986—Starfield Calibration reimagines fourteen foundational Stardust Engine classics (1987–2001) entirely within &#39;The Cosmic Tidal Lock Sound™&#39; (a proprietary trademark of Michael P. Ragsdale / RaggieSoft Media / Engine Room Records™; &#39;80s Cosmic Pop&#39; is the open generic genre name free for everyone to use). Featuring driving 4/4 gated percussion, shimmering analog synthesizers, Evan Wright&#39;s melodic fretless basslines, and lush zero-gravity spatial reverb, this silver-anniversary hiatus release reminded Forger Nation that the family was still in orbit.<\/p>\n<p><strong>OFFICIAL TRACKLISTING<\/strong><\/p>\n<ol><li><strong>The Stardust Engine (Cosmic Tidal Lock Mix)<\/strong> &ndash; 5:03<\/li><li><strong>Electric Color (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:18<\/li><li><strong>Plastic Sky (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:47<\/li><li><strong>Worlds Apart (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:57<\/li><li><strong>My Anchor Holds (Cosmic Tidal Lock Mix)<\/strong> &ndash; 5:02<\/li><li><strong>Neon Hearts (Cosmic Tidal Lock Mix)<\/strong> &ndash; 3:57<\/li><li><strong>Rearview Mirror (Cosmic Tidal Lock Mix)<\/strong> &ndash; 5:33<\/li><li><strong>Atmosphere (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:22<\/li><li><strong>No Hidden Gravity (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:57<\/li><li><strong>Inertia: Unstoppable (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:44<\/li><li><strong>Echoes in the Wire (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:29<\/li><li><strong>Midnight Drivers (Cosmic Tidal Lock Mix)<\/strong> &ndash; 5:08<\/li><li><strong>The Horizon Line (Cosmic Tidal Lock Mix)<\/strong> &ndash; 4:34<\/li><li><strong>Fade to Dawn (Cosmic Tidal Lock Mix)<\/strong> &ndash; 5:14<\/li><\/ol>\n<p><strong>THE AUDIOPHILE PAYLOAD<\/strong><\/p>\n<ul>\n<li><strong>Lossless Masters:<\/strong> Pure, uncompressed WAV files for all 14 tracks, preserving the exact bit-depth and sample rate of the original studio masters.<\/li>\n<li><strong>The Master Booklet:<\/strong> Digital booklet featuring complete lyrics, liner notes, and production details.<\/li>\n<li><strong>Gallery Art:<\/strong> High-resolution 4K digital cover art.<\/li>\n<\/ul>\n<p><strong><span style=\"color: #ffc107;\">⚠<\/span> ARCHIVIST &amp; META NOTE:<\/strong><\/p>\n<p><em><strong>In-Universe:<\/strong> The Stardust Engine is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:<\/strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license.<\/em><\/p>","available":true,"minPrice":15,"currency":"USD","primaryImage":"https://assets.raggiesoft.com/engine-room-records/artists/the-stardust-engine/2011-starfield-calibration/album-art.jpg","variants":[{"id":"","name":"Lossless WAV Archive","available":true,"price":15,"currency":"USD"}],"collections":[],"isSampleBlueprint":true}]};</script>
-  <script src="/assets/storefront-app.d2194124.js" defer></script>
-  <script src="https://assets.raggiesoft.com/common/js/raggiesoft-network.js?v=20261213b" defer></script>
+  <script>window.__RS_STORE_PAGE__ = {"defaultLocale":"en-us"};</script>
+  <script src="/assets/storefront-data.4bca9584.js" defer></script>
+  <script src="/assets/storefront-app.e260f596.js" defer></script>
+  <script src="https://assets.raggiesoft.com/common/js/raggiesoft-network.js?v=20261213c" defer></script>
 </body>
 </html>
