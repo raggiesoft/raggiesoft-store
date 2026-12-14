@@ -806,9 +806,9 @@
 
   async function ensureLiveCartId() {
     if (state.liveCart && state.liveCart.id) return state.liveCart.id;
-    const created = await fwFetchJson('/carts', {
+    const created = await fwFetchJson('/carts?currency=USD', {
       method: 'POST',
-      body: JSON.stringify({ currency: 'USD' })
+      body: JSON.stringify({ currency: 'USD', items: [] })
     });
     state.liveCart = created;
     try {
@@ -2471,12 +2471,12 @@
     const checkoutUrl = hasLiveCheckout
       ? 'https://' +
         (cfg.checkoutDomain || 'raggiesoft-shop.fourthwall.com') +
-        '/checkout/?cartCurrency=' +
-        encodeURIComponent(currency) +
-        '&cartId=' +
+        '/cart/checkout?cartId=' +
         encodeURIComponent(state.liveCart.id) +
+        '&currency=' +
+        encodeURIComponent(currency) +
         (activeBundlePromo
-          ? '&promo=' + encodeURIComponent(activeBundlePromo.bundlePromoCode)
+          ? '&coupon=' + encodeURIComponent(activeBundlePromo.bundlePromoCode)
           : '')
       : '';
 
