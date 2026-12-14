@@ -1,0 +1,16 @@
+{
+  "name": "raggiesoft-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RaggieSoft Official Storefront (store.raggiesoft.com) — Headless Fourthwall Storefront SSG + Dynamic Vanilla JS Cart Drawer with Public Coming-Soon Gate and ?preview=1 Live Storefront Unlock.",
+  "author": "Michael P. Ragsdale (https://raggiesoft.com)",
+  "license": "MIT",
+  "scripts": {
+    "sync": "node scripts/sync-fourthwall.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --serve",
+    "preview": "node scripts/build.mjs --serve",
+    "fw": "node scripts/fourthwall-admin.mjs"
+  }
+}

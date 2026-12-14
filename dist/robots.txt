@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://store.raggiesoft.com/sitemap.xml
