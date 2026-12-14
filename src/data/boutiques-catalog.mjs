@@ -47,7 +47,7 @@ export const BOUTIQUES = [
     accentHex: '#818cf8',
     tagline: '80s Synth-Rock & Independent Arena Prog • Est. 1985',
     summary:
-      'Official Forger Nation vault and apparel shop for Ryan, Cassidy, and Holly O’Connell and twin cousins Evan and Tyler Wright—featuring Harper lossless FLAC studio master vaults, era box-set bundles, Comfort Colors crew tees, and extended 31.5" studio desk mats.',
+      'Official Forger Nation vault and apparel shop for Ryan, Cassidy, and Holly O’Connell and twin cousins Evan and Tyler Wright—featuring Harper lossless FLAC studio master vaults, multi-album digital download bundles, Comfort Colors crew tees, and extended 31.5" studio desk mats.',
     logoUrl: `${LOGO_BASE}/the-stardust-engine.png`,
     heroUrl: `${CDN_ORIGIN}/engine-room-records/artists/the-stardust-engine/social-preview.jpg`,
     sisterUrl: 'https://stardust.raggiesoft.com'
@@ -265,7 +265,7 @@ export const ERA_BUNDLE_SPECS = [
     promoCode: 'FREEDOMERA',
     boutique: 'the-stardust-engine',
     artistName: 'The Stardust Engine',
-    title: 'The "Freedom Era" Collection (5-Album Lossless Vault Bundle)',
+    title: 'The "Freedom Era" Collection (5-Album Digital Download Bundle)',
     requiredAlbumSlugs: [
       '1995-the-warehouse-tapes',
       '1996-ad-astra-single',
@@ -281,10 +281,10 @@ export const ERA_BUNDLE_SPECS = [
     stdPrice: 25,
     stdCompareAt: 40,
     savingsPct: 37,
-    image: `${BUNDLE_IMG_BASE}/the-freedom-era-collection.jpg`,
-    lead: 'The sound of absolute independence. After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 lossless tracks total).',
+    image: `${BUNDLE_IMG_BASE}/the-freedom-era-collection.jpg?v=52698afd`,
+    lead: 'The sound of absolute independence (Instant Digital Download — Electronic Audio Files Only, No Physical CD or Vinyl). After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 lossless FLAC tracks total).',
     subsidy:
-      'In 1997, a coalition of major labels filed an antitrust injunction against Engine Room Records over Hard Reset’s low fan-first pricing—and failed. Acting as manager, Holly O’Connell subsidized manufacturing through family Treasury Bond yields. Adding this bundle places all five Harper Lossless FLAC Master Vaults into your bag with an automatic $22.00 Engine Room Subsidy discount.',
+      'In 1997, a coalition of major labels filed an antitrust injunction against Engine Room Records over Hard Reset’s low fan-first pricing—and failed. Acting as manager, Holly O’Connell subsidized the release through family Treasury Bond yields. Adding this digital download bundle places all five downloadable Harper Lossless FLAC Master Vaults into your bag with an automatic $22.00 Engine Room Subsidy discount.',
     albums: [
       'The Warehouse Tapes (1995) – 6-track underground EP',
       'Escape Velocity: Ad Astra (1996) – 5-track progressive rock suite',
@@ -298,7 +298,7 @@ export const ERA_BUNDLE_SPECS = [
     promoCode: 'APEXCOLDWAR',
     boutique: 'the-stardust-engine',
     artistName: 'The Stardust Engine',
-    title: 'The Apex "Cold War" Collection (3-Album Lossless Vault Bundle)',
+    title: 'The Apex "Cold War" Collection (3-Album Digital Download Bundle)',
     requiredAlbumSlugs: ['1987-electric-color', '1989-neon-hearts', '1990-live-in-chicago'],
     flacBundlePrice: 27,
     flacCompareAt: 36,
@@ -308,10 +308,10 @@ export const ERA_BUNDLE_SPECS = [
     stdPrice: 18,
     stdCompareAt: 24,
     savingsPct: 25,
-    image: `${BUNDLE_IMG_BASE}/the-apex-cold-war-collection.jpg`,
-    lead: 'The complete corporate years (1987–1990). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 lossless tracks total).',
+    image: `${BUNDLE_IMG_BASE}/the-apex-cold-war-collection.jpg?v=2a63fc0d`,
+    lead: 'The complete corporate years (1987–1990) as an Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 lossless FLAC tracks total).',
     subsidy:
-      'Reclaimed masters priced directly for Forger Nation without major-label markup—adds all three Harper Lossless FLAC Master Vaults to your bag with a $9.00 bundle discount.',
+      'Reclaimed digital masters priced directly for Forger Nation without major-label markup—adds all three downloadable Harper Lossless FLAC Master Vaults to your bag with a $9.00 bundle discount.',
     albums: [
       'Electric Color (1987) – 13-track breakout debut',
       'Neon Hearts (1989) – 12-track sophomore album',
@@ -323,7 +323,7 @@ export const ERA_BUNDLE_SPECS = [
     promoCode: 'STATICSILENCE',
     boutique: 'the-paper-wall',
     artistName: 'The Paper Wall',
-    title: 'Static & Silence — Complete Two-Book Rock Opera Bundle',
+    title: 'Static & Silence — Complete Two-Book Rock Opera (Digital Download Bundle)',
     requiredAlbumSlugs: ['2001-static-and-silence-book-1', '2001-static-and-silence-book-2'],
     flacBundlePrice: 19,
     flacCompareAt: 24,
@@ -333,10 +333,10 @@ export const ERA_BUNDLE_SPECS = [
     stdPrice: 13,
     stdCompareAt: 16,
     savingsPct: 21,
-    image: `${BUNDLE_IMG_BASE}/static-and-silence-complete-opera-bundle.jpg`,
-    lead: 'Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West & Book 2: The Journey Home — 31 lossless tracks total) in one collector set.',
+    image: `${BUNDLE_IMG_BASE}/static-and-silence-complete-opera-bundle.jpg?v=96d29aeb`,
+    lead: 'Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West & Book 2: The Journey Home — 31 lossless FLAC tracks total) in one downloadable digital archive set.',
     subsidy:
-      'Adds both Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K cover art) to your bag with a $5.00 two-book opera discount.',
+      'Adds both downloadable Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K digital cover art) to your bag with a $5.00 two-book opera discount.',
     albums: [
       'Static & Silence, Book 1: The Long Road West (2001) – 16 tracks',
       'Static & Silence, Book 2: The Journey Home (2001) – 15 tracks'
@@ -347,7 +347,7 @@ export const ERA_BUNDLE_SPECS = [
     promoCode: 'ELEVENTHCHILD',
     boutique: 'the-paper-wall',
     artistName: 'The Paper Wall',
-    title: 'The Eleventh Child — Complete Two-Book Rock Opera Bundle',
+    title: 'The Eleventh Child — Complete Two-Book Rock Opera (Digital Download Bundle)',
     requiredAlbumSlugs: ['2003-eleventh-child-book-1', '2003-eleventh-child-book-2'],
     flacBundlePrice: 19,
     flacCompareAt: 24,
@@ -357,10 +357,10 @@ export const ERA_BUNDLE_SPECS = [
     stdPrice: 13,
     stdCompareAt: 16,
     savingsPct: 21,
-    image: `${BUNDLE_IMG_BASE}/eleventh-child-complete-opera-bundle.jpg`,
-    lead: 'Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash & Book 2: System.Restore — 32 lossless tracks total) paired with complete digital librettos.',
+    image: `${BUNDLE_IMG_BASE}/eleventh-child-complete-opera-bundle.jpg?v=f1537b7e`,
+    lead: 'Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash & Book 2: System.Restore — 32 lossless FLAC tracks total) paired with complete digital librettos.',
     subsidy:
-      'Adds both Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K cover art) to your bag with a $5.00 two-book opera discount.',
+      'Adds both downloadable Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K digital cover art) to your bag with a $5.00 two-book opera discount.',
     albums: [
       'The Eleventh Child, Book 1: System.Crash (2003) – 18 tracks',
       'The Eleventh Child, Book 2: System.Restore (2003) – 14 tracks'
@@ -410,7 +410,7 @@ function escapeHtml(value) {
 export function buildBundleDescriptionHtml(b) {
   const olHtml = b.albums.map((a) => `<li><strong>${escapeHtml(a)}</strong></li>`).join('');
   return [
-    `<p><strong>Engine Room Records: Multi-Album Lossless Collector Bundle</strong></p>`,
+    `<p><strong>Engine Room Records: Multi-Album Lossless Digital Download Bundle (Instant Electronic Delivery — No Physical CD or Vinyl)</strong></p>`,
     `<p>${escapeHtml(b.lead)}</p>`,
     `<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>${escapeHtml(b.promoCode)}</code>)</strong><br>${escapeHtml(b.subsidy)}</p>`,
     `<p><strong>INCLUDED ALBUM VAULTS</strong></p>`,
@@ -523,7 +523,7 @@ function buildEraBundles(completeAlbumSlugs) {
     department: 'music',
     boutique: b.boutique,
     productType: 'bundles',
-    badgeLabel: 'Lossless Box-Set Bundle',
+    badgeLabel: 'Digital Download Bundle',
     descriptionHtml: buildBundleDescriptionHtml(b),
     available: true,
     minPrice: b.flacBundlePrice,
@@ -538,7 +538,7 @@ function buildEraBundles(completeAlbumSlugs) {
     variants: [
       {
         id: `var-bundle-flac-${b.slug}`,
-        name: `Complete ${b.requiredAlbumSlugs.length}-Album Lossless FLAC Vault Bundle (Promo: ${b.promoCode})`,
+        name: `Instant Digital Download — ${b.requiredAlbumSlugs.length}-Album Lossless FLAC Bundle (Promo: ${b.promoCode})`,
         available: true,
         price: b.flacBundlePrice,
         currency: 'USD'

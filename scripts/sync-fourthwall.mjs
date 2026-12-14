@@ -10,7 +10,7 @@
  *   Fourthwall's public Headless Storefront API (`storefront-api.fourthwall.com`)
  *   and saves a deterministic JSON snapshot (`src/data/fourthwall-catalog.json`)
  *   of all active collections, physical POD merchandise, unified single-card
- *   Harper album vaults, and multi-album collector box-set bundles!
+ *   Harper album vaults, and multi-album digital download bundles!
  *
  * CRITICAL STOREFRONT UX GUARANTEES:
  *   1. ZERO DUPLICATE ALBUM CARDS:
@@ -25,7 +25,7 @@
  *      and `tracks.json` + disk audio (`hq-mp3/`, `web-mp3/`, `vault/wav/`) so
  *      an incomplete album can never leak onto `store.raggiesoft.com`.
  *   3. 1-CLICK MULTI-ALBUM COLLECTOR BUNDLES:
- *      Automatically wires our 4 audio-complete Collector Box-Set Bundles
+ *      Automatically wires our 4 audio-complete Digital Download Bundles
  *      (`the-freedom-era-collection`, `the-apex-cold-war-collection`,
  *      `static-and-silence-complete-opera-bundle`, and
  *      `eleventh-child-complete-opera-bundle`) to the real Fourthwall
@@ -351,9 +351,53 @@ function normalizePodProduct(raw, cls, collectionSlugs = []) {
 function main() {
   const includeSoldOut = process.argv.includes('--include-sold-out');
   const setPublicLive = process.argv.includes('--go-live');
+  const offlineBundles = process.argv.includes('--offline-bundles');
   const existing = fs.existsSync(catalogPath)
     ? JSON.parse(fs.readFileSync(catalogPath, 'utf-8'))
     : {};
+
+  // Fast sandboxed/offline refresh of local `ERA_BUNDLE_SPECS` metadata, images,
+  // badges, and descriptions while preserving all synced live Fourthwall IDs!
+  if (offlineBundles && Array.isArray(existing.products)) {
+    const specBySlug = new Map(ERA_BUNDLE_SPECS.map((b) => [b.slug, b]));
+    const boutiqueBySlug = new Map(BOUTIQUES.map((b) => [b.slug, b]));
+
+    existing.products = existing.products.map((prod) => {
+      if (prod.productType !== 'bundles') return prod;
+      const b = specBySlug.get(prod.slug);
+      if (!b) return prod;
+      const count = Array.isArray(prod.bundleVariantIds)
+        ? prod.bundleVariantIds.length
+        : b.requiredAlbumSlugs.length;
+      return {
+        ...prod,
+        name: b.title,
+        badgeLabel: 'Digital Download Bundle',
+        descriptionHtml: buildBundleDescriptionHtml(b),
+        primaryImage: b.image,
+        images: [{ url: b.image, width: 1400, height: 1400 }],
+        variants: (prod.variants || []).map((v) => ({
+          ...v,
+          name: `Instant Digital Download — ${count}-Album Lossless FLAC Bundle (Auto-Promo: ${b.promoCode})`
+        })),
+        updatedAt: new Date().toISOString()
+      };
+    });
+
+    if (Array.isArray(existing.collections)) {
+      existing.collections = existing.collections.map((col) => {
+        const b = boutiqueBySlug.get(col.slug);
+        return b ? { ...col, description: b.summary } : col;
+      });
+    }
+
+    existing.syncedAt = new Date().toISOString();
+    fs.writeFileSync(catalogPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf-8');
+    console.log(
+      `✅ [store.raggiesoft.com] Refreshed local Digital Download Bundle cards & boutique copy in fourthwall-catalog.json (${existing.products.length} total cards).`
+    );
+    return;
+  }
   const env = readEnvSilent(deployEnvPath);
   const token =
     process.env.FOURTHWALL_STOREFRONT_TOKEN ||
@@ -559,7 +603,7 @@ function main() {
     });
   }
 
-  // 4. Assemble the 4 Complete Multi-Album Collector Box-Set Bundles whenever
+  // 4. Assemble the 4 Complete Multi-Album Digital Download Bundles whenever
   //    100% of their constituent albums exist in `primaryFlacVariantByAlbumSlug`!
   const liveBundles = [];
   for (const b of ERA_BUNDLE_SPECS) {
@@ -576,7 +620,7 @@ function main() {
       department: 'music',
       boutique: b.boutique,
       productType: 'bundles',
-      badgeLabel: 'Lossless Box-Set Bundle',
+      badgeLabel: 'Digital Download Bundle',
       descriptionHtml: buildBundleDescriptionHtml(b),
       state: 'AVAILABLE',
       available: true,
@@ -595,7 +639,7 @@ function main() {
       variants: [
         {
           id: `bundle-var-${b.slug}`,
-          name: `Complete ${memberVarIds.length}-Album Lossless FLAC Vault Bundle (Auto-Promo: ${b.promoCode})`,
+          name: `Instant Digital Download — ${memberVarIds.length}-Album Lossless FLAC Bundle (Auto-Promo: ${b.promoCode})`,
           sku: `BUNDLE-${b.promoCode}`,
           available: true,
           stockType: 'UNLIMITED',
@@ -645,7 +689,7 @@ function main() {
   fs.writeFileSync(catalogPath, `${JSON.stringify(nextSnapshot, null, 2)}\n`, 'utf-8');
 
   console.log(
-    `✅ [store.raggiesoft.com] Synced ${interleavedProducts.length} unified storefront card(s) (${unifiedAlbums.length} unique albums, ${liveBundles.length} box-set bundles, ${podItems.length} physical POD items) across ${normalizedCollections.length} Fourthwall collection(s) [publicLive=${nextPublicLive}].`
+    `✅ [store.raggiesoft.com] Synced ${interleavedProducts.length} unified storefront card(s) (${unifiedAlbums.length} unique albums, ${liveBundles.length} digital download bundles, ${podItems.length} physical POD items) across ${normalizedCollections.length} Fourthwall collection(s) [publicLive=${nextPublicLive}].`
   );
 }
 

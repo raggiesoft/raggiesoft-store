@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-12-14T02:56:15.314Z",
+  "syncedAt": "2026-12-14T04:40:55.081Z",
   "publicLive": true,
   "shopName": "RaggieSoft Official Storefront",
   "fourthwallShopSlug": "raggiesoft-shop",
@@ -157,7 +157,7 @@
       "id": "col_MZehLhreRzCGZdrU7rySyQ",
       "slug": "the-stardust-engine",
       "name": "The Stardust Engine",
-      "description": "Official Forger Nation vault and apparel shop for Ryan, Cassidy, and Holly O’Connell and twin cousins Evan and Tyler Wright—featuring Harper lossless FLAC studio master vaults, era box-set bundles, Comfort Colors crew tees, and extended 31.5\" studio desk mats.",
+      "description": "Official Forger Nation vault and apparel shop for Ryan, Cassidy, and Holly O’Connell and twin cousins Evan and Tyler Wright—featuring Harper lossless FLAC studio master vaults, multi-album digital download bundles, Comfort Colors crew tees, and extended 31.5\" studio desk mats.",
       "productCount": 17
     }
   ],
@@ -166,12 +166,12 @@
       "id": "bundle-the-freedom-era-collection",
       "canonicalKey": "bundle-the-freedom-era-collection",
       "slug": "the-freedom-era-collection",
-      "name": "The \"Freedom Era\" Collection (5-Album Lossless Vault Bundle)",
+      "name": "The \"Freedom Era\" Collection (5-Album Digital Download Bundle)",
       "department": "music",
       "boutique": "the-stardust-engine",
       "productType": "bundles",
-      "badgeLabel": "Lossless Box-Set Bundle",
-      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Collector Bundle</strong></p>\n<p>The sound of absolute independence. After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 lossless tracks total).</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>FREEDOMERA</code>)</strong><br>In 1997, a coalition of major labels filed an antitrust injunction against Engine Room Records over Hard Reset’s low fan-first pricing—and failed. Acting as manager, Holly O’Connell subsidized manufacturing through family Treasury Bond yields. Adding this bundle places all five Harper Lossless FLAC Master Vaults into your bag with an automatic $22.00 Engine Room Subsidy discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>The Warehouse Tapes (1995) – 6-track underground EP</strong></li><li><strong>Escape Velocity: Ad Astra (1996) – 5-track progressive rock suite</strong></li><li><strong>Hard Reset (1997) – 16-track double album comeback</strong></li><li><strong>Forger Nation War Chest (1997) – 17-track retrospective</strong></li><li><strong>Midnight Drivers (2001) – 14-track retro-engineered concept album</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Stardust Engine is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
+      "badgeLabel": "Digital Download Bundle",
+      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Digital Download Bundle (Instant Electronic Delivery — No Physical CD or Vinyl)</strong></p>\n<p>The sound of absolute independence (Instant Digital Download — Electronic Audio Files Only, No Physical CD or Vinyl). After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 lossless FLAC tracks total).</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>FREEDOMERA</code>)</strong><br>In 1997, a coalition of major labels filed an antitrust injunction against Engine Room Records over Hard Reset’s low fan-first pricing—and failed. Acting as manager, Holly O’Connell subsidized the release through family Treasury Bond yields. Adding this digital download bundle places all five downloadable Harper Lossless FLAC Master Vaults into your bag with an automatic $22.00 Engine Room Subsidy discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>The Warehouse Tapes (1995) – 6-track underground EP</strong></li><li><strong>Escape Velocity: Ad Astra (1996) – 5-track progressive rock suite</strong></li><li><strong>Hard Reset (1997) – 16-track double album comeback</strong></li><li><strong>Forger Nation War Chest (1997) – 17-track retrospective</strong></li><li><strong>Midnight Drivers (2001) – 14-track retro-engineered concept album</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Stardust Engine is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
       "state": "AVAILABLE",
       "available": true,
       "minPrice": 38,
@@ -196,10 +196,10 @@
         "2001-midnight-drivers"
       ],
       "currency": "USD",
-      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-freedom-era-collection.jpg",
+      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-freedom-era-collection.jpg?v=52698afd",
       "images": [
         {
-          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-freedom-era-collection.jpg",
+          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-freedom-era-collection.jpg?v=52698afd",
           "width": 1400,
           "height": 1400
         }
@@ -207,7 +207,7 @@
       "variants": [
         {
           "id": "bundle-var-the-freedom-era-collection",
-          "name": "Complete 5-Album Lossless FLAC Vault Bundle (Auto-Promo: FREEDOMERA)",
+          "name": "Instant Digital Download — 5-Album Lossless FLAC Bundle (Auto-Promo: FREEDOMERA)",
           "sku": "BUNDLE-FREEDOMERA",
           "available": true,
           "stockType": "UNLIMITED",
@@ -225,7 +225,7 @@
         "bundles"
       ],
       "isSampleBlueprint": false,
-      "updatedAt": "2026-12-14T02:56:15.311Z"
+      "updatedAt": "2026-12-14T04:40:55.080Z"
     },
     {
       "id": "cce4097c-4a2e-433c-8a45-73c64ab08e9a",
@@ -3367,12 +3367,12 @@
       "id": "bundle-the-apex-cold-war-collection",
       "canonicalKey": "bundle-the-apex-cold-war-collection",
       "slug": "the-apex-cold-war-collection",
-      "name": "The Apex \"Cold War\" Collection (3-Album Lossless Vault Bundle)",
+      "name": "The Apex \"Cold War\" Collection (3-Album Digital Download Bundle)",
       "department": "music",
       "boutique": "the-stardust-engine",
       "productType": "bundles",
-      "badgeLabel": "Lossless Box-Set Bundle",
-      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Collector Bundle</strong></p>\n<p>The complete corporate years (1987–1990). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 lossless tracks total).</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>APEXCOLDWAR</code>)</strong><br>Reclaimed masters priced directly for Forger Nation without major-label markup—adds all three Harper Lossless FLAC Master Vaults to your bag with a $9.00 bundle discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>Electric Color (1987) – 13-track breakout debut</strong></li><li><strong>Neon Hearts (1989) – 12-track sophomore album</strong></li><li><strong>Live in Chicago (1990) – 7-track vault live recording</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Stardust Engine is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
+      "badgeLabel": "Digital Download Bundle",
+      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Digital Download Bundle (Instant Electronic Delivery — No Physical CD or Vinyl)</strong></p>\n<p>The complete corporate years (1987–1990) as an Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 lossless FLAC tracks total).</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>APEXCOLDWAR</code>)</strong><br>Reclaimed digital masters priced directly for Forger Nation without major-label markup—adds all three downloadable Harper Lossless FLAC Master Vaults to your bag with a $9.00 bundle discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>Electric Color (1987) – 13-track breakout debut</strong></li><li><strong>Neon Hearts (1989) – 12-track sophomore album</strong></li><li><strong>Live in Chicago (1990) – 7-track vault live recording</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Stardust Engine is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
       "state": "AVAILABLE",
       "available": true,
       "minPrice": 27,
@@ -3393,10 +3393,10 @@
         "1990-live-in-chicago"
       ],
       "currency": "USD",
-      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-apex-cold-war-collection.jpg",
+      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-apex-cold-war-collection.jpg?v=2a63fc0d",
       "images": [
         {
-          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-apex-cold-war-collection.jpg",
+          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/the-apex-cold-war-collection.jpg?v=2a63fc0d",
           "width": 1400,
           "height": 1400
         }
@@ -3404,7 +3404,7 @@
       "variants": [
         {
           "id": "bundle-var-the-apex-cold-war-collection",
-          "name": "Complete 3-Album Lossless FLAC Vault Bundle (Auto-Promo: APEXCOLDWAR)",
+          "name": "Instant Digital Download — 3-Album Lossless FLAC Bundle (Auto-Promo: APEXCOLDWAR)",
           "sku": "BUNDLE-APEXCOLDWAR",
           "available": true,
           "stockType": "UNLIMITED",
@@ -3422,7 +3422,7 @@
         "bundles"
       ],
       "isSampleBlueprint": false,
-      "updatedAt": "2026-12-14T02:56:15.314Z"
+      "updatedAt": "2026-12-14T04:40:55.081Z"
     },
     {
       "id": "1200cce6-fbbb-47bc-8de0-df90613ed226",
@@ -6564,12 +6564,12 @@
       "id": "bundle-static-and-silence-complete-opera-bundle",
       "canonicalKey": "bundle-static-and-silence-complete-opera-bundle",
       "slug": "static-and-silence-complete-opera-bundle",
-      "name": "Static & Silence — Complete Two-Book Rock Opera Bundle",
+      "name": "Static & Silence — Complete Two-Book Rock Opera (Digital Download Bundle)",
       "department": "music",
       "boutique": "the-paper-wall",
       "productType": "bundles",
-      "badgeLabel": "Lossless Box-Set Bundle",
-      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Collector Bundle</strong></p>\n<p>Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West &amp; Book 2: The Journey Home — 31 lossless tracks total) in one collector set.</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>STATICSILENCE</code>)</strong><br>Adds both Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K cover art) to your bag with a $5.00 two-book opera discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>Static &amp; Silence, Book 1: The Long Road West (2001) – 16 tracks</strong></li><li><strong>Static &amp; Silence, Book 2: The Journey Home (2001) – 15 tracks</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Paper Wall is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
+      "badgeLabel": "Digital Download Bundle",
+      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Digital Download Bundle (Instant Electronic Delivery — No Physical CD or Vinyl)</strong></p>\n<p>Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West &amp; Book 2: The Journey Home — 31 lossless FLAC tracks total) in one downloadable digital archive set.</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>STATICSILENCE</code>)</strong><br>Adds both downloadable Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K digital cover art) to your bag with a $5.00 two-book opera discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>Static &amp; Silence, Book 1: The Long Road West (2001) – 16 tracks</strong></li><li><strong>Static &amp; Silence, Book 2: The Journey Home (2001) – 15 tracks</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Paper Wall is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
       "state": "AVAILABLE",
       "available": true,
       "minPrice": 19,
@@ -6588,10 +6588,10 @@
         "2001-static-and-silence-book-2"
       ],
       "currency": "USD",
-      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/static-and-silence-complete-opera-bundle.jpg",
+      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/static-and-silence-complete-opera-bundle.jpg?v=96d29aeb",
       "images": [
         {
-          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/static-and-silence-complete-opera-bundle.jpg",
+          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/static-and-silence-complete-opera-bundle.jpg?v=96d29aeb",
           "width": 1400,
           "height": 1400
         }
@@ -6599,7 +6599,7 @@
       "variants": [
         {
           "id": "bundle-var-static-and-silence-complete-opera-bundle",
-          "name": "Complete 2-Album Lossless FLAC Vault Bundle (Auto-Promo: STATICSILENCE)",
+          "name": "Instant Digital Download — 2-Album Lossless FLAC Bundle (Auto-Promo: STATICSILENCE)",
           "sku": "BUNDLE-STATICSILENCE",
           "available": true,
           "stockType": "UNLIMITED",
@@ -6617,7 +6617,7 @@
         "bundles"
       ],
       "isSampleBlueprint": false,
-      "updatedAt": "2026-12-14T02:56:15.314Z"
+      "updatedAt": "2026-12-14T04:40:55.081Z"
     },
     {
       "id": "8034c34c-0140-4993-bd99-7fc748e2361a",
@@ -9759,12 +9759,12 @@
       "id": "bundle-eleventh-child-complete-opera-bundle",
       "canonicalKey": "bundle-eleventh-child-complete-opera-bundle",
       "slug": "eleventh-child-complete-opera-bundle",
-      "name": "The Eleventh Child — Complete Two-Book Rock Opera Bundle",
+      "name": "The Eleventh Child — Complete Two-Book Rock Opera (Digital Download Bundle)",
       "department": "music",
       "boutique": "the-paper-wall",
       "productType": "bundles",
-      "badgeLabel": "Lossless Box-Set Bundle",
-      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Collector Bundle</strong></p>\n<p>Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash &amp; Book 2: System.Restore — 32 lossless tracks total) paired with complete digital librettos.</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>ELEVENTHCHILD</code>)</strong><br>Adds both Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K cover art) to your bag with a $5.00 two-book opera discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>The Eleventh Child, Book 1: System.Crash (2003) – 18 tracks</strong></li><li><strong>The Eleventh Child, Book 2: System.Restore (2003) – 14 tracks</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Paper Wall is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
+      "badgeLabel": "Digital Download Bundle",
+      "descriptionHtml": "<p><strong>Engine Room Records: Multi-Album Lossless Digital Download Bundle (Instant Electronic Delivery — No Physical CD or Vinyl)</strong></p>\n<p>Instant Digital Download (Electronic Audio Files Only — No Physical CD or Vinyl). Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash &amp; Book 2: System.Restore — 32 lossless FLAC tracks total) paired with complete digital librettos.</p>\n<p><strong>THE ENGINE ROOM SUBSIDY (PROMO CODE: <code>ELEVENTHCHILD</code>)</strong><br>Adds both downloadable Harper Lossless FLAC Master Vaults (including full digital librettos, timed lyrics, studio prompts, and 4K digital cover art) to your bag with a $5.00 two-book opera discount.</p>\n<p><strong>INCLUDED ALBUM VAULTS</strong></p>\n<ol><li><strong>The Eleventh Child, Book 1: System.Crash (2003) – 18 tracks</strong></li><li><strong>The Eleventh Child, Book 2: System.Restore (2003) – 14 tracks</strong></li></ol>\n<p><strong>THE HARPER LOSSLESS VAULT PAYLOAD (PER ALBUM)</strong></p>\n<ul>\n<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>\n<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>\n<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>\n</ul>\n<p><strong><span style=\"color: #ffc107;\">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>\n<p><em><strong>In-Universe:</strong> The Paper Wall is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>",
       "state": "AVAILABLE",
       "available": true,
       "minPrice": 19,
@@ -9783,10 +9783,10 @@
         "2003-eleventh-child-book-2"
       ],
       "currency": "USD",
-      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/eleventh-child-complete-opera-bundle.jpg",
+      "primaryImage": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/eleventh-child-complete-opera-bundle.jpg?v=f1537b7e",
       "images": [
         {
-          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/eleventh-child-complete-opera-bundle.jpg",
+          "url": "https://assets.raggiesoft.com/raggiesoft-store/images/bundles/eleventh-child-complete-opera-bundle.jpg?v=f1537b7e",
           "width": 1400,
           "height": 1400
         }
@@ -9794,7 +9794,7 @@
       "variants": [
         {
           "id": "bundle-var-eleventh-child-complete-opera-bundle",
-          "name": "Complete 2-Album Lossless FLAC Vault Bundle (Auto-Promo: ELEVENTHCHILD)",
+          "name": "Instant Digital Download — 2-Album Lossless FLAC Bundle (Auto-Promo: ELEVENTHCHILD)",
           "sku": "BUNDLE-ELEVENTHCHILD",
           "available": true,
           "stockType": "UNLIMITED",
@@ -9812,7 +9812,7 @@
         "bundles"
       ],
       "isSampleBlueprint": false,
-      "updatedAt": "2026-12-14T02:56:15.314Z"
+      "updatedAt": "2026-12-14T04:40:55.081Z"
     },
     {
       "id": "2ca83eb1-a692-4b7d-a045-53f05b1bbac7",

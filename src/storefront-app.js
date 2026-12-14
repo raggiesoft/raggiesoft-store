@@ -654,7 +654,7 @@
       return albumBySlug[k];
     });
 
-    // Rebuild the 4 complete Collector Box-Set Bundles against live Fourthwall variant IDs
+    // Rebuild the 4 complete Digital Download Bundles against live Fourthwall variant IDs
     const bundles = [];
     state.showcaseProducts.forEach(function (sp) {
       if (sp.productType !== 'bundles' || !Array.isArray(sp.requiredAlbumSlugs)) return;

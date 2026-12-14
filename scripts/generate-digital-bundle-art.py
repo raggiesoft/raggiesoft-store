@@ -16,16 +16,20 @@ WHAT THIS FILE IS:
 HOW IT MAKES "DIGITAL DOWNLOAD" 100% UNMISTAKABLE VISUALLY:
   1. Zero Physical Media Cues: Never depicts compact discs, vinyl records,
      cardboard slipcases, hardcover books, or wooden tabletops.
-  2. High-Contrast Top Download Banner (`y = 40..182`):
+  2. Top Card-Badge Safe Zone (`y = 0..184`):
+     Leaves the top strip text-free with a subtle decorative digital spectrum
+     aura so HTML card overlay pills (`.product-tag` on top-left and
+     `.product-deal-badge` on top-right) never collide with artwork typography.
+  3. Glassmorphic Digital Vault Window (`y = 186..896`):
+     Frames 100% unoccluded canonical `album-art.jpg` squares inside clean
+     digital file cards with an attached bottom `.FLAC` file bar (never covering
+     any band logo or title on the cover art!) plus a lossless stereo waveform.
+  4. Center-Stage Download Clarity Banner (`y = 914..1058`):
      Displays a bold vector download-arrow-into-tray icon alongside
-     `INSTANT DIGITAL DOWNLOAD` and `ELECTRONIC AUDIO FILES ONLY • NO PHYSICAL CD OR VINYL`.
-  3. Glassmorphic Digital Download Window (`y = 206..952`):
-     Frames the bundle's actual canonical `album-art.jpg` tiles inside a clean
-     dark-glass digital library / download card with a glowing digital audio
-     waveform and `FLAC DIGITAL MASTER` file badges on every album tile.
-  4. Bottom Digital Payload Chips (`y = 1244..1344`):
-     Explicitly lists the downloadable digital contents:
-     `Lossless FLAC Files` • `Digital Lyric Booklets` • `4K Digital Cover Art`.
+     `INSTANT DIGITAL DOWNLOAD` and `DIGITAL AUDIO FILES ONLY • NO PHYSICAL CD OR VINYL`.
+  5. Bottom Identity & Digital Payload Card (`y = 1076..1364`):
+     Pairs the official band emblem and bundle title with explicit payload chips:
+     `LOSSLESS FLAC FILES` • `DIGITAL LYRIC BOOKLETS` • `4K DIGITAL COVER ART`.
 ================================================================================
 """
 
@@ -72,11 +76,11 @@ BUNDLE_VISUAL_SPECS: list[dict[str, Any]] = [
         "accent_bright": (165, 180, 252),
         "badge_accent": (16, 185, 129), # Emerald download signal
         "albums": [
-            ("1995-the-warehouse-tapes", "The Warehouse Tapes (1995)"),
-            ("1996-ad-astra-single", "Escape Velocity: Ad Astra (1996)"),
-            ("1997-hard-reset", "Hard Reset (1997)"),
-            ("1997-forger-nation-war-chest", "Forger Nation War Chest (1997)"),
-            ("2001-midnight-drivers", "Midnight Drivers (2001)"),
+            ("1995-the-warehouse-tapes", "Warehouse Tapes"),
+            ("1996-ad-astra-single", "Ad Astra"),
+            ("1997-hard-reset", "Hard Reset"),
+            ("1997-forger-nation-war-chest", "Forger War Chest"),
+            ("2001-midnight-drivers", "Midnight Drivers"),
         ],
     },
     {
@@ -203,70 +207,85 @@ def paste_digital_album_tile(
     x: int,
     y: int,
     tile_size: int,
+    footer_h: int,
     accent: tuple[int, int, int],
 ) -> None:
     """
-    Renders a single flat digital album artwork tile (like an Apple Music / Listening Room
-    digital UI card) with a crisp `FLAC` digital-file badge in the top-right corner.
+    Renders a single flat digital album file card:
+      - 100% unoccluded canonical square album cover (`tile_size x tile_size`) on top
+      - Attached dark-slate digital file strip (`tile_size x footer_h`) directly below
+        displaying a crisp `FLAC` pill + album caption, so zero pixels of any band
+        wordmark or title on the album cover are ever covered up!
     """
-    # Soft floating UI drop shadow
-    shadow = Image.new("RGBA", (tile_size + 36, tile_size + 36), (0, 0, 0, 0))
+    card_w = tile_size
+    card_h = tile_size + footer_h
+    radius = 20
+
+    # Soft floating UI drop shadow behind the entire digital file card
+    shadow = Image.new("RGBA", (card_w + 36, card_h + 36), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
-        (14, 18, tile_size + 22, tile_size + 26),
-        radius=26,
-        fill=(0, 0, 0, 165),
+        (14, 18, card_w + 22, card_h + 26),
+        radius=radius + 4,
+        fill=(0, 0, 0, 175),
     )
     shadow = shadow.filter(ImageFilter.GaussianBlur(radius=10))
     canvas.alpha_composite(shadow, (x - 18, y - 14))
 
-    # Album cover cropped cleanly into a rounded digital UI card
+    # Build the self-contained digital file card (`card_w x card_h`)
+    card = Image.new("RGBA", (card_w, card_h), (8, 13, 26, 248))
     art = smart_cover(Image.open(cover_path).convert("RGBA"), tile_size, tile_size)
-    mask = Image.new("L", (tile_size, tile_size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (0, 0, tile_size - 1, tile_size - 1), radius=22, fill=255
-    )
-    art.putalpha(mask)
-    canvas.alpha_composite(art, (x, y))
+    card.paste(art, (0, 0))
 
-    draw = ImageDraw.Draw(canvas)
-    # Glowing hairline digital card border
-    draw.rounded_rectangle(
-        (x, y, x + tile_size - 1, y + tile_size - 1),
-        radius=22,
-        outline=(*accent, 220),
-        width=3,
-    )
+    cdraw = ImageDraw.Draw(card)
+    # Subtle divider line between square cover art and digital file metadata bar
+    cdraw.line([(0, tile_size), (card_w, tile_size)], fill=(*accent, 195), width=2)
 
-    # Top-right `FLAC` digital file format badge on every album tile
-    badge_w, badge_h = 82, 34
-    bx0 = x + tile_size - badge_w - 12
-    by0 = y + 12
-    draw.rounded_rectangle(
-        (bx0, by0, bx0 + badge_w, by0 + badge_h),
-        radius=10,
-        fill=(7, 12, 24, 232),
-        outline=(*accent, 235),
-        width=2,
+    # Left `FLAC` digital format badge inside the attached footer bar
+    compact = tile_size < 270
+    pill_w = 58 if compact else 72
+    pill_h = 24 if compact else 28
+    px0 = 10 if compact else 14
+    py0 = tile_size + (footer_h - pill_h) // 2
+    cdraw.rounded_rectangle(
+        (px0, py0, px0 + pill_w, py0 + pill_h),
+        radius=7,
+        fill=(*accent, 235),
     )
-    f_flac = load_font(19, 850)
-    fb = draw.textbbox((0, 0), "FLAC", font=f_flac)
+    f_flac = load_font(15 if compact else 17, 850)
+    fb = cdraw.textbbox((0, 0), "FLAC", font=f_flac)
     fw, fh = fb[2] - fb[0], fb[3] - fb[1]
-    draw.text(
-        (bx0 + (badge_w - fw) // 2 - fb[0], by0 + (badge_h - fh) // 2 - fb[1]),
+    cdraw.text(
+        (px0 + (pill_w - fw) // 2 - fb[0], py0 + (pill_h - fh) // 2 - fb[1]),
         "FLAC",
         font=f_flac,
-        fill=(248, 250, 252, 255),
+        fill=(6, 11, 22, 255),
     )
 
-    # Optional clean digital caption below tile when space permits (`<= 3` tiles)
+    # Album caption to the right of the `FLAC` pill inside the digital file bar
     if caption:
-        f_cap = load_font(22, 750)
-        cb = draw.textbbox((0, 0), caption, font=f_cap)
-        cw = cb[2] - cb[0]
-        cx = x + (tile_size - cw) // 2 - cb[0]
-        cy = y + tile_size + 12
-        draw.text((cx + 1, cy + 2), caption, font=f_cap, fill=(0, 0, 0, 210))
-        draw.text((cx, cy), caption, font=f_cap, fill=(226, 232, 240, 250))
+        f_cap = load_font(16 if compact else (19 if tile_size < 380 else 21), 750)
+        cb = cdraw.textbbox((0, 0), caption, font=f_cap)
+        ch = cb[3] - cb[1]
+        tx = px0 + pill_w + (8 if compact else 12)
+        ty = tile_size + (footer_h - ch) // 2 - cb[1]
+        cdraw.text((tx, ty), caption, font=f_cap, fill=(236, 242, 250, 255))
+
+    # Apply rounded-corner mask across the unified digital file card
+    mask = Image.new("L", (card_w, card_h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, card_w - 1, card_h - 1), radius=radius, fill=255
+    )
+    card.putalpha(mask)
+    canvas.alpha_composite(card, (x, y))
+
+    # Crisp glowing hairline digital card border
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle(
+        (x, y, x + card_w - 1, y + card_h - 1),
+        radius=radius,
+        outline=(*accent, 225),
+        width=3,
+    )
 
 
 def compose_one_bundle(spec: dict[str, Any], bg_path: Path | None) -> Image.Image:
@@ -279,8 +298,7 @@ def compose_one_bundle(spec: dict[str, Any], bg_path: Path | None) -> Image.Imag
     # 1. Base Digital Audio Atmosphere Backdrop (AI waveform plate or fallback gradient)
     if bg_path and bg_path.is_file():
         bg = smart_cover(Image.open(bg_path).convert("RGBA"), size, size)
-        # Slightly darken so foreground digital UI cards & text pass high-contrast AA+
-        bg = ImageEnhance.Brightness(bg).enhance(0.56)
+        bg = ImageEnhance.Brightness(bg).enhance(0.58)
     else:
         bg = Image.new("RGBA", (size, size), (8, 13, 26, 255))
         glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -289,204 +307,257 @@ def compose_one_bundle(spec: dict[str, Any], bg_path: Path | None) -> Image.Imag
         glow = glow.filter(ImageFilter.GaussianBlur(radius=150))
         bg.alpha_composite(glow)
 
-    # Subtle radial vignette around outer edges for crisp typography readability
-    scrim = Image.new("RGBA", (size, size), (5, 9, 19, 108))
+    scrim = Image.new("RGBA", (size, size), (5, 9, 19, 102))
     bg.alpha_composite(scrim)
 
-    # 2. TOP HIGH-CONTRAST "INSTANT DIGITAL DOWNLOAD" CLARITY HEADER (`y = 38..178`)
     ui = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(ui)
 
-    hdr_x0, hdr_y0, hdr_x1, hdr_y1 = 56, 38, size - 56, 178
-    draw.rounded_rectangle(
-        (hdr_x0, hdr_y0, hdr_x1, hdr_y1),
-        radius=30,
-        fill=(7, 13, 27, 238),
-        outline=(*badge_accent, 245),
-        width=4,
+    # 2. TOP CARD-BADGE SAFE ZONE (`y = 0..176`)
+    # Kept 100% text-free so HTML overlay pills (`.product-tag` top-left and
+    # `.product-deal-badge` top-right) on storefront cards never collide with text,
+    # while a subtle decorative stereo spectrum aura frames standalone modal views.
+    draw_waveform_bars(
+        draw,
+        140,
+        size - 140,
+        94,
+        28,
+        (*accent[:3],),
+        (*accent_bright[:3],),
     )
+    # Dim the top decorative aura so HTML badges remain high-contrast over it
+    draw.rectangle((0, 0, size, 176), fill=(6, 10, 21, 155))
 
-    # Left circular download-arrow badge inside header
-    icon_cx, icon_cy = hdr_x0 + 74, (hdr_y0 + hdr_y1) // 2
-    draw.ellipse(
-        (icon_cx - 44, icon_cy - 44, icon_cx + 44, icon_cy + 44),
-        fill=(*badge_accent, 48),
-        outline=(*badge_accent, 255),
-        width=3,
-    )
-    draw_download_icon(draw, icon_cx, icon_cy, 28, (255, 255, 255, 255))
-
-    f_hdr_main = load_font(44, 850)
-    f_hdr_sub = load_font(23, 800)
-    draw.text(
-        (hdr_x0 + 140, hdr_y0 + 22),
-        "INSTANT DIGITAL DOWNLOAD",
-        font=f_hdr_main,
-        fill=(255, 255, 255, 255),
-    )
-    draw.text(
-        (hdr_x0 + 142, hdr_y0 + 86),
-        "DIGITAL AUDIO FILES ONLY  •  NO PHYSICAL CD OR VINYL",
-        font=f_hdr_sub,
-        fill=(110, 231, 183, 255) if badge_accent[1] > 160 else (*accent_bright, 255),
-    )
-
-    # Right pill in header (`".FLACVAULT"`)
-    pill_x0, pill_y0, pill_x1, pill_y1 = hdr_x1 - 246, hdr_y0 + 34, hdr_x1 - 28, hdr_y1 - 34
-    draw.rounded_rectangle(
-        (pill_x0, pill_y0, pill_x1, pill_y1),
-        radius=20,
-        fill=(*badge_accent, 235),
-    )
-    f_pill = load_font(26, 850)
-    ptxt = "LOSSLESS"
-    pb = draw.textbbox((0, 0), ptxt, font=f_pill)
-    pw, ph = pb[2] - pb[0], pb[3] - pb[1]
-    draw.text(
-        (pill_x0 + (pill_x1 - pill_x0 - pw) // 2 - pb[0], pill_y0 + (pill_y1 - pill_y0 - ph) // 2 - pb[1]),
-        ptxt,
-        font=f_pill,
-        fill=(6, 12, 24, 255),
-    )
-
-    # 3. GLASSMORPHIC DIGITAL DOWNLOAD MANAGER WINDOW (`y = 204..962`)
-    win_x0, win_y0, win_x1, win_y1 = 56, 204, size - 56, 962
+    # 3. GLASSMORPHIC DIGITAL DOWNLOAD VAULT WINDOW (`y = 180..896`)
+    win_x0, win_y0, win_x1, win_y1 = 56, 180, size - 56, 896
     draw.rounded_rectangle(
         (win_x0, win_y0, win_x1, win_y1),
-        radius=34,
-        fill=(11, 18, 35, 196),
-        outline=(148, 163, 184, 92),
+        radius=32,
+        fill=(11, 18, 35, 206),
+        outline=(148, 163, 184, 105),
         width=2,
     )
-    # Window top chrome bar (`y = 204..266`)
-    draw.line([(win_x0 + 24, win_y0 + 62), (win_x1 - 24, win_y0 + 62)], fill=(148, 163, 184, 64), width=2)
+    # Window top chrome bar (`y = 180..238`)
+    draw.line(
+        [(win_x0 + 24, win_y0 + 58), (win_x1 - 24, win_y0 + 58)],
+        fill=(148, 163, 184, 68),
+        width=2,
+    )
     for di, dcol in enumerate(((99, 102, 241), (56, 189, 248), (16, 185, 129))):
         dx = win_x0 + 36 + di * 24
-        dy = win_y0 + 31
-        draw.ellipse((dx - 7, dy - 7, dx + 7, dy + 7), fill=(*dcol, 230))
+        dy = win_y0 + 29
+        draw.ellipse((dx - 7, dy - 7, dx + 7, dy + 7), fill=(*dcol, 235))
 
-    f_bar = load_font(21, 750)
+    f_bar = load_font(20, 750)
     draw.text(
-        (win_x0 + 118, win_y0 + 18),
+        (win_x0 + 116, win_y0 + 17),
         "ENGINE ROOM RECORDS  •  DIGITAL VAULT ARCHIVE",
         font=f_bar,
-        fill=(203, 213, 225, 235),
+        fill=(203, 213, 225, 240),
     )
     status_txt = "CLOUD DOWNLOAD READY"
     stb = draw.textbbox((0, 0), status_txt, font=f_bar)
     draw.text(
-        (win_x1 - (stb[2] - stb[0]) - 36, win_y0 + 18),
+        (win_x1 - (stb[2] - stb[0]) - 34, win_y0 + 17),
         status_txt,
         font=f_bar,
         fill=(110, 231, 183, 245),
     )
 
-    # Digital waveform spectrum bar along the bottom of the glass player window
+    # Digital waveform spectrum bar along the bottom of the glass vault window
     draw_waveform_bars(
         draw,
         win_x0 + 48,
         win_x1 - 48,
-        win_y1 - 44,
-        24,
+        win_y1 - 32,
+        18,
         accent,
         accent_bright,
     )
 
     bg.alpha_composite(ui)
 
-    # 4. ACTUAL CANONICAL ALBUM COVER TILES INSIDE THE DIGITAL WINDOW
+    # 4. 100% UNOCCLUDED CANONICAL ALBUM DIGITAL FILE CARDS INSIDE THE WINDOW
     albums = spec["albums"]
     artist_slug = spec["artist_slug"]
     n_albums = len(albums)
 
     if n_albums == 5:
-        # Clean 2-row digital grid: 3 tiles on top row, 2 tiles centered on bottom row
-        tile = 278
-        gap_x = 48
+        # 2-row digital file grid: 3 cards on top row, 2 cards centered on bottom row
+        tile = 236
+        footer_h = 38
+        card_h = tile + footer_h  # 274px
+        gap_x = 58
+        gap_y = 20
         top_total_w = 3 * tile + 2 * gap_x
         top_start_x = (size - top_total_w) // 2
-        top_y = win_y0 + 84
+        top_y = win_y0 + 74
         for i in range(3):
-            a_slug, _ = albums[i]
+            a_slug, cap = albums[i]
             cov = ERR_ARTISTS_ROOT / artist_slug / a_slug / "album-art.jpg"
             paste_digital_album_tile(
-                bg, cov, "", top_start_x + i * (tile + gap_x), top_y, tile, accent
+                bg,
+                cov,
+                cap,
+                top_start_x + i * (tile + gap_x),
+                top_y,
+                tile,
+                footer_h,
+                accent,
             )
 
         bot_total_w = 2 * tile + gap_x
         bot_start_x = (size - bot_total_w) // 2
-        bot_y = top_y + tile + 30
+        bot_y = top_y + card_h + gap_y
         for j in range(2):
-            a_slug, _ = albums[3 + j]
+            a_slug, cap = albums[3 + j]
             cov = ERR_ARTISTS_ROOT / artist_slug / a_slug / "album-art.jpg"
             paste_digital_album_tile(
-                bg, cov, "", bot_start_x + j * (tile + gap_x), bot_y, tile, accent
+                bg,
+                cov,
+                cap,
+                bot_start_x + j * (tile + gap_x),
+                bot_y,
+                tile,
+                footer_h,
+                accent,
             )
 
     elif n_albums == 3:
-        tile = 356
-        gap_x = 40
+        tile = 344
+        footer_h = 48
+        gap_x = 42
         row_w = 3 * tile + 2 * gap_x
         start_x = (size - row_w) // 2
-        ty = win_y0 + 148
+        ty = win_y0 + 132
         for i, (a_slug, cap) in enumerate(albums):
             cov = ERR_ARTISTS_ROOT / artist_slug / a_slug / "album-art.jpg"
             paste_digital_album_tile(
-                bg, cov, cap, start_x + i * (tile + gap_x), ty, tile, accent
+                bg,
+                cov,
+                cap,
+                start_x + i * (tile + gap_x),
+                ty,
+                tile,
+                footer_h,
+                accent,
             )
 
     else:
         # 2-album complete rock opera layout
-        tile = 452
-        gap_x = 68
+        tile = 438
+        footer_h = 52
+        gap_x = 72
         row_w = 2 * tile + gap_x
         start_x = (size - row_w) // 2
-        ty = win_y0 + 104
+        ty = win_y0 + 88
         for i, (a_slug, cap) in enumerate(albums):
             cov = ERR_ARTISTS_ROOT / artist_slug / a_slug / "album-art.jpg"
             paste_digital_album_tile(
-                bg, cov, cap, start_x + i * (tile + gap_x), ty, tile, accent
+                bg,
+                cov,
+                cap,
+                start_x + i * (tile + gap_x),
+                ty,
+                tile,
+                footer_h,
+                accent,
             )
 
-    # 5. LOWER BAND EMBLEM, BUNDLE TITLE & 3 DIGITAL FILE PAYLOAD CHIPS (`y = 984..1362`)
-    footer_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    fdraw = ImageDraw.Draw(footer_layer)
+    # 5. CENTER-STAGE HIGH-CONTRAST "INSTANT DIGITAL DOWNLOAD" BANNER (`y = 914..1054`)
+    lower_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ldraw = ImageDraw.Draw(lower_layer)
 
-    fdraw.rounded_rectangle(
-        (56, 986, size - 56, 1362),
-        radius=32,
-        fill=(7, 12, 24, 228),
-        outline=(*accent, 175),
+    hdr_x0, hdr_y0, hdr_x1, hdr_y1 = 56, 914, size - 56, 1054
+    ldraw.rounded_rectangle(
+        (hdr_x0, hdr_y0, hdr_x1, hdr_y1),
+        radius=28,
+        fill=(7, 13, 27, 244),
+        outline=(*badge_accent, 250),
+        width=4,
+    )
+
+    icon_cx, icon_cy = hdr_x0 + 74, (hdr_y0 + hdr_y1) // 2
+    ldraw.ellipse(
+        (icon_cx - 44, icon_cy - 44, icon_cx + 44, icon_cy + 44),
+        fill=(*badge_accent, 52),
+        outline=(*badge_accent, 255),
         width=3,
     )
-    bg.alpha_composite(footer_layer)
+    draw_download_icon(ldraw, icon_cx, icon_cy, 28, (255, 255, 255, 255))
+
+    f_hdr_main = load_font(44, 850)
+    f_hdr_sub = load_font(23, 800)
+    ldraw.text(
+        (hdr_x0 + 140, hdr_y0 + 22),
+        "INSTANT DIGITAL DOWNLOAD",
+        font=f_hdr_main,
+        fill=(255, 255, 255, 255),
+    )
+    ldraw.text(
+        (hdr_x0 + 142, hdr_y0 + 86),
+        "DIGITAL AUDIO FILES ONLY  •  NO PHYSICAL CD OR VINYL",
+        font=f_hdr_sub,
+        fill=(110, 231, 183, 255) if badge_accent[1] > 160 else (*accent_bright, 255),
+    )
+
+    pill_x0, pill_y0, pill_x1, pill_y1 = hdr_x1 - 244, hdr_y0 + 34, hdr_x1 - 28, hdr_y1 - 34
+    ldraw.rounded_rectangle(
+        (pill_x0, pill_y0, pill_x1, pill_y1),
+        radius=18,
+        fill=(*badge_accent, 240),
+    )
+    f_pill = load_font(25, 850)
+    ptxt = "FLAC VAULT"
+    pb = ldraw.textbbox((0, 0), ptxt, font=f_pill)
+    pw, ph = pb[2] - pb[0], pb[3] - pb[1]
+    ldraw.text(
+        (
+            pill_x0 + (pill_x1 - pill_x0 - pw) // 2 - pb[0],
+            pill_y0 + (pill_y1 - pill_y0 - ph) // 2 - pb[1],
+        ),
+        ptxt,
+        font=f_pill,
+        fill=(6, 12, 24, 255),
+    )
+
+    # 6. LOWER BAND EMBLEM, BUNDLE TITLE & 3 DIGITAL PAYLOAD CHIPS (`y = 1072..1366`)
+    ldraw.rounded_rectangle(
+        (56, 1072, size - 56, 1366),
+        radius=30,
+        fill=(7, 12, 24, 234),
+        outline=(*accent, 185),
+        width=3,
+    )
+    bg.alpha_composite(lower_layer)
     draw2 = ImageDraw.Draw(bg)
 
     # Band logo emblem + artist kicker row
     logo_file = LOGOS_DIR / f"{artist_slug}.png"
-    kicker_y = 1012
+    kicker_y = 1092
     if logo_file.is_file():
-        em = fit_inside(Image.open(logo_file).convert("RGBA"), 78, 62)
-        f_artist = load_font(30, 850)
+        em = fit_inside(Image.open(logo_file).convert("RGBA"), 70, 56)
+        f_artist = load_font(28, 850)
         ab = draw2.textbbox((0, 0), spec["artist_label"], font=f_artist)
         aw, ah = ab[2] - ab[0], ab[3] - ab[1]
-        lock_w = em.width + 18 + aw
+        lock_w = em.width + 16 + aw
         lx = (size - lock_w) // 2
         bg.alpha_composite(em, (lx, kicker_y))
         draw2 = ImageDraw.Draw(bg)
         draw2.text(
-            (lx + em.width + 18, kicker_y + (em.height - ah) // 2 - ab[1]),
+            (lx + em.width + 16, kicker_y + (em.height - ah) // 2 - ab[1]),
             spec["artist_label"],
             font=f_artist,
             fill=(*accent_bright, 255),
         )
-        title_y = kicker_y + em.height + 16
+        title_y = kicker_y + em.height + 12
     else:
-        title_y = 1040
+        title_y = 1118
 
     # Main bundle title
     t_str = spec["title_line"]
-    t_font_sz = 52 if len(t_str) <= 30 else 46
+    t_font_sz = 50 if len(t_str) <= 30 else 45
     f_title = load_font(t_font_sz, 850)
     tb = draw2.textbbox((0, 0), t_str, font=f_title)
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
@@ -499,10 +570,10 @@ def compose_one_bundle(spec: dict[str, Any], bg_path: Path | None) -> Image.Imag
 
     # Subtitle (`N-ALBUM LOSSLESS DIGITAL ARCHIVE • M TRACKS`)
     sub_str = spec["subtitle_line"]
-    f_sub = load_font(26, 750)
+    f_sub = load_font(25, 750)
     sb = draw2.textbbox((0, 0), sub_str, font=f_sub)
     sw, sh = sb[2] - sb[0], sb[3] - sb[1]
-    sub_y = title_y + th + 16
+    sub_y = title_y + th + 14
     draw2.text(
         ((size - sw) // 2 - sb[0], sub_y - sb[1]),
         sub_str,
@@ -510,29 +581,29 @@ def compose_one_bundle(spec: dict[str, Any], bg_path: Path | None) -> Image.Imag
         fill=(203, 213, 225, 245),
     )
 
-    # Bottom 3 Digital File Payload Chips
+    # Bottom 3 Digital File Payload Chips (`y = 1288..1340`)
     chips = [
         "LOSSLESS FLAC FILES",
         "DIGITAL LYRIC BOOKLETS",
         "4K DIGITAL COVER ART",
     ]
     f_chip = load_font(22, 800)
-    chip_h = 54
+    chip_h = 50
     chip_gap = 20
     chip_widths = []
     for ch in chips:
         cb = draw2.textbbox((0, 0), ch, font=f_chip)
-        chip_widths.append((cb[2] - cb[0]) + 52)
+        chip_widths.append((cb[2] - cb[0]) + 50)
     total_chips_w = sum(chip_widths) + chip_gap * (len(chips) - 1)
     cx_cursor = (size - total_chips_w) // 2
-    cy0 = 1278
+    cy0 = 1290
 
     for ch, cw in zip(chips, chip_widths):
         draw2.rounded_rectangle(
             (cx_cursor, cy0, cx_cursor + cw, cy0 + chip_h),
-            radius=16,
+            radius=15,
             fill=(15, 23, 42, 245),
-            outline=(*accent, 210),
+            outline=(*accent, 215),
             width=2,
         )
         cb = draw2.textbbox((0, 0), ch, font=f_chip)
