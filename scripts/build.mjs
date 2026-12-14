@@ -58,7 +58,7 @@ const mockupsScriptPath = path.join(__dirname, 'generate-preview-mockups.py');
 const SITE_ORIGIN = 'https://store.raggiesoft.com';
 const CDN_ORIGIN = 'https://assets.raggiesoft.com';
 const INDEXNOW_KEY = '726167676965736f6674696e6465786e';
-const NETWORK_ASSET_VERSION = '20261214a';
+const NETWORK_ASSET_VERSION = '20261214c';
 const GA_MEASUREMENT_ID = 'G-P9RG9JVYB6';
 
 const OG_HOME_REL = 'raggiesoft-store/images/og/og-store-home.jpg';
