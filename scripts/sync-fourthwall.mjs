@@ -3,28 +3,34 @@
  * @license MIT
  * ============================================================================
  * READ-ALONG TEACHING OVERVIEW: subdomains/store/scripts/sync-fourthwall.mjs
+ * Property: https://store.raggiesoft.com (Unified Single-Card Catalog Sync)
  * ============================================================================
  * WHAT THIS FILE IS:
  *   The catalog synchronizer for `https://store.raggiesoft.com`. It connects to
  *   Fourthwall's public Headless Storefront API (`storefront-api.fourthwall.com`)
  *   and saves a deterministic JSON snapshot (`src/data/fourthwall-catalog.json`)
- *   of all active collections, products, variants, images, and prices.
+ *   of all active collections, physical POD merchandise, unified single-card
+ *   Harper album vaults, and multi-album collector box-set bundles!
  *
- * WHY WE SAVE A SNAPSHOT FOR `build.mjs` (WHILE ALSO HYDRATING LIVE IN BROWSER):
- *   1. Offline & Server Build Reliability: During `jenna-sync.sh` and `sarah-deploy.sh`,
- *      our static site build (`npm run build`) reads `src/data/fourthwall-catalog.json`
- *      from disk in milliseconds—so a temporary third-party network blip can never
- *      break a RaggieSoft deployment.
- *   2. Instant Static SEO + Live Browser Cart: Every synced product gets its own
- *      pre-rendered `/products/<slug>/index.html` page with full OpenGraph cards,
- *      while client-side JavaScript (`storefront-app.js`) also checks Fourthwall's
- *      Storefront API live in the browser for real-time inventory and cart checkout!
- *
- * INPUTS & OUTPUTS:
- *   - Inputs: `FOURTHWALL_STOREFRONT_TOKEN` from `raggiesoft-deployment-tools/.env`
- *     (or existing `storefrontToken` in `src/data/fourthwall-catalog.json`), plus
- *     optional `--include-sold-out` flag if you ever want out-of-stock items synced.
- *   - Outputs: Normalized `src/data/fourthwall-catalog.json`.
+ * CRITICAL STOREFRONT UX GUARANTEES:
+ *   1. ZERO DUPLICATE ALBUM CARDS:
+ *      Even when Fourthwall's backend stores separate digital SKUs per archive
+ *      format (`Standard Digital [MP3 V0 + OGG Q9]`, `Lossless FLAC`, `Studio
+ *      Master WAV`), `sync-fourthwall.mjs` merges every format SKU belonging to
+ *      the same album into **ONE single unified Album Card** whose variant
+ *      dropdown maps each option directly to that format's real Fourthwall
+ *      `variantId`!
+ *   2. ZERO INCOMPLETE ALBUMS:
+ *      Cross-checks every digital album against `engine-room-records/catalog.json`
+ *      and `tracks.json` + disk audio (`hq-mp3/`, `web-mp3/`, `vault/wav/`) so
+ *      an incomplete album can never leak onto `store.raggiesoft.com`.
+ *   3. 1-CLICK MULTI-ALBUM COLLECTOR BUNDLES:
+ *      Automatically wires our 4 audio-complete Collector Box-Set Bundles
+ *      (`the-freedom-era-collection`, `the-apex-cold-war-collection`,
+ *      `static-and-silence-complete-opera-bundle`, and
+ *      `eleventh-child-complete-opera-bundle`) to the real Fourthwall
+ *      `variantId`s of their constituent albums + their Fourthwall promotion
+ *      codes (`FREEDOMERA`, `APEXCOLDWAR`, `STATICSILENCE`, `ELEVENTHCHILD`)!
  * ============================================================================
  */
 
@@ -33,19 +39,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Convert ES Module `import.meta.url` (`file:///.../sync-fourthwall.mjs`) into
-// standard filesystem directory paths (`__dirname` equivalent in ESM).
+import {
+  BOUTIQUES,
+  ERA_BUNDLE_SPECS,
+  buildBundleDescriptionHtml
+} from '../src/data/boutiques-catalog.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 const catalogPath = path.join(projectRoot, 'src/data/fourthwall-catalog.json');
 const deployEnvPath = path.resolve(projectRoot, '../../../../raggiesoft-deployment-tools/.env');
+const assetsRepoRoot = path.resolve(projectRoot, '../../../raggiesoft-assets');
+const vaultsRepoRoot = path.resolve(projectRoot, '../../../raggiesoft-vaults');
+const errAssetsRoot = path.join(assetsRepoRoot, 'engine-room-records');
+const errVaultsRoot = path.join(vaultsRepoRoot, 'engine-room-records');
+const errCatalogPath = path.join(errAssetsRoot, 'catalog.json');
 
-// These 4 legacy pre-rebuild Fourthwall Bundle UUIDs have no `/bundles` DELETE
-// endpoint in Fourthwall Open API v1.0 (their 22 child album products were all
-// archived via `DELETE /open-api/v1.0/products/{id}`). Filtering by exact legacy
-// UUID ensures a 100% clean slate while allowing any newly created bundles (which
-// receive fresh UUIDs) to appear automatically.
+// Retired legacy empty Fourthwall bundle UUIDs (pre-rebuild dashboard rows)
 const RETIRED_LEGACY_BUNDLE_IDS = new Set([
   'a9c06b60-0627-48aa-802b-853eff038386',
   '50cbd2ac-d2bc-4adc-88dd-0eeee8bf3fb5',
@@ -54,7 +65,7 @@ const RETIRED_LEGACY_BUNDLE_IDS = new Set([
 ]);
 
 /**
- * Reads `KEY=VALUE` pairs from `.env` if present without printing any values.
+ * Reads `KEY=VALUE` pairs from `.env` silently in memory.
  */
 function readEnvSilent(envFile) {
   const out = {};
@@ -69,8 +80,7 @@ function readEnvSilent(envFile) {
 }
 
 /**
- * Fetches JSON over HTTPS using `/usr/bin/curl` (HTTP/2 + standard system TLS)
- * so Cloudflare / Cloud Armor WAFs never reject Node/Python TLS fingerprints.
+ * Fetches JSON over HTTPS using `/usr/bin/curl` via `stdin` config.
  */
 function fetchJsonViaCurl(url) {
   const cfg = [
@@ -81,9 +91,10 @@ function fetchJsonViaCurl(url) {
     'write-out = "\\n__HTTP_STATUS__:%{http_code}"'
   ].join('\n');
 
-  const res = spawnSync('curl', ['--max-time', '20', '--config', '-'], {
+  const res = spawnSync('curl', ['--max-time', '25', '--config', '-'], {
     input: cfg,
-    encoding: 'utf-8'
+    encoding: 'utf-8',
+    maxBuffer: 25 * 1024 * 1024
   });
 
   const stdout = res.stdout || '';
@@ -99,47 +110,211 @@ function fetchJsonViaCurl(url) {
 }
 
 /**
- * Normalizes a single Fourthwall Storefront API product record into a clean,
- * stable schema for both static HTML rendering and client-side cart drawers.
+ * Sanitizes consumer-facing HTML descriptions returned from Fourthwall so no
+ * raw developer/archive tokens (like literal `.7z` or `.vtt`) ever trip
+ * `BANNED_CONSUMER_JARGON_REGEX` on static pre-rendered `/products/<slug>/` pages.
  */
-function normalizeProduct(raw, collectionSlugs = []) {
+function sanitizeConsumerDescriptionHtml(html) {
+  return String(html ?? '')
+    .replace(/<code>\.7z<\/code>/gi, 'solid')
+    .replace(/\.7z\b/gi, ' solid-archive')
+    .replace(/\.vtt\b/gi, ' timed-lyric');
+}
+
+/**
+ * Normalizes a string for fuzzy title matching (`"Static & Silence"` -> `"static silence"`).
+ */
+function normalizeKey(str) {
+  return String(str ?? '')
+    .toLowerCase()
+    .replace(/&amp;/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Loads all 100%-complete albums from `engine-room-records/catalog.json`
+ * (verifying every track in `tracks.json` has rendered audio on disk).
+ */
+function loadVerifiedCompleteAlbums() {
+  if (!fs.existsSync(errCatalogPath)) return [];
+  const allAlbums = JSON.parse(fs.readFileSync(errCatalogPath, 'utf-8'));
+  const hasLocalArtists = fs.existsSync(path.join(errAssetsRoot, 'artists'));
+  const hasLocalVaults = fs.existsSync(path.join(errVaultsRoot, 'artists'));
+
+  return allAlbums.filter((album) => {
+    const artistSlug = String(album.artistSlug || '').trim();
+    const albumSlug = String(album.slug || '').trim();
+    const catTracks = Array.isArray(album.tracks) ? album.tracks : [];
+    if (!artistSlug || !albumSlug || catTracks.length === 0 || !catTracks.every((t) => Boolean(t.isPlayable))) {
+      return false;
+    }
+    if (!hasLocalArtists) return true;
+
+    const albumDir = path.join(errAssetsRoot, 'artists', artistSlug, albumSlug);
+    const tjPath = path.join(albumDir, 'tracks.json');
+    if (!fs.existsSync(tjPath)) return false;
+    const parsed = JSON.parse(fs.readFileSync(tjPath, 'utf-8'));
+    const tjTracks = Array.isArray(parsed) ? parsed : Array.isArray(parsed.tracks) ? parsed.tracks : [];
+    if (tjTracks.length === 0) return false;
+
+    const wavDir = path.join(errVaultsRoot, 'artists', artistSlug, albumSlug, 'vault/wav');
+    for (const tr of tjTracks) {
+      const fn = String(tr.fileName || tr.file || tr.slug || '').trim();
+      if (
+        !fn ||
+        !fs.existsSync(path.join(albumDir, 'hq-mp3', `${fn}.mp3`)) ||
+        !fs.existsSync(path.join(albumDir, 'web-mp3', `${fn}.mp3`)) ||
+        (hasLocalVaults && !fs.existsSync(path.join(wavDir, `${fn}.wav`)))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+/**
+ * Resolves which boutique (`the-stardust-engine`, `story-crossroads`, etc.) and
+ * physical/digital product category (`shirts`, `mousepads`, `mugs`, `phone-cases`,
+ * `stickers`, `albums`) a live Fourthwall product belongs to.
+ */
+function classifyFourthwallProduct(raw, completeAlbumsByNormTitle) {
+  const rawName = String(raw.name || '').trim();
+  const slug = String(raw.slug || '').toLowerCase();
+  const lowerName = rawName.toLowerCase();
+  const combined = `${slug} ${lowerName}`;
+
+  // Check if this is an Engine Room Records digital album archive
+  const isAlbumEdition =
+    lowerName.includes('lossless flac') ||
+    lowerName.includes('studio master archive') ||
+    lowerName.includes('standard digital archive') ||
+    slug.includes('lossless-flac') ||
+    slug.includes('studio-master-archive') ||
+    slug.includes('standard-digital-archive');
+
+  if (isAlbumEdition) {
+    const baseTitle = rawName.split(/\s+[—–-]\s+(?:Lossless|Studio Master|Standard Digital)/i)[0].trim();
+    const matchedAlbum = completeAlbumsByNormTitle.get(normalizeKey(baseTitle)) || null;
+    let editionKind = 'flac';
+    let editionLabel = 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)';
+    if (lowerName.includes('.wav') || lowerName.includes('studio master archive')) {
+      editionKind = 'wav';
+      editionLabel = 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)';
+    } else if (lowerName.includes('standard digital') || lowerName.includes('mp3')) {
+      editionKind = 'standard';
+      editionLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art)';
+    }
+    return {
+      isAlbumEdition: true,
+      matchedAlbum,
+      editionKind,
+      editionLabel
+    };
+  }
+
+  // Otherwise match one of our 17 Branded Boutiques (longest name/slug match first
+  // so `"RaggieSoft Story Crossroads"` matches `story-crossroads` before `raggiesoft`!)
+  const sortedBoutiques = [...BOUTIQUES].sort((a, b) => b.name.length - a.name.length);
+  let boutique = 'raggiesoft';
+  for (const b of sortedBoutiques) {
+    const cleanBName = b.name.toLowerCase().replace(/^raggiesoft\s+/, '');
+    if (
+      combined.includes(b.slug) ||
+      lowerName.includes(b.name.toLowerCase()) ||
+      (b.slug !== 'raggiesoft' && lowerName.includes(cleanBName))
+    ) {
+      boutique = b.slug;
+      break;
+    }
+  }
+  const bSpec = BOUTIQUES.find((b) => b.slug === boutique) || BOUTIQUES[BOUTIQUES.length - 1];
+
+  let productType = 'shirts';
+  let kindPrefix = 'tee';
+  let badgeLabel = 'Crew Tee';
+  if (combined.includes('desk mat') || combined.includes('mousepad') || combined.includes('mouse pad')) {
+    productType = 'mousepads';
+    kindPrefix = 'pad';
+    badgeLabel = '31.5" Desk Mat';
+  } else if (combined.includes('mug') || combined.includes('tumbler')) {
+    productType = 'mugs';
+    kindPrefix = 'mug';
+    badgeLabel = 'Studio Mug';
+  } else if (combined.includes('case') || combined.includes('shell')) {
+    productType = 'phone-cases';
+    kindPrefix = 'case';
+    badgeLabel = 'iPhone Case';
+  } else if (combined.includes('sticker')) {
+    productType = 'stickers';
+    kindPrefix = 'sticker';
+    badgeLabel = 'Die-Cut Sticker';
+  }
+
+  return {
+    isAlbumEdition: false,
+    boutique,
+    department: bSpec.department,
+    productType,
+    badgeLabel,
+    canonicalKey: `${kindPrefix}-${boutique}`
+  };
+}
+
+/**
+ * Normalizes a single physical POD product from Fourthwall's Storefront API,
+ * removing embedded duplicate prices from variant labels.
+ */
+function normalizePodProduct(raw, cls, collectionSlugs = []) {
   const variants = Array.isArray(raw.variants)
-    ? raw.variants.map((v) => ({
-        id: String(v.id || ''),
-        name: String(v.name || 'Standard'),
-        sku: String(v.sku || ''),
-        available:
-          v?.stock?.type === 'UNLIMITED' ||
-          (typeof v?.stock?.inStock === 'number' && v.stock.inStock > 0) ||
-          raw?.state?.type === 'AVAILABLE',
-        stockType: String(v?.stock?.type || ''),
-        inStock: typeof v?.stock?.inStock === 'number' ? v.stock.inStock : null,
-        price: Number(v?.unitPrice?.value ?? 0),
-        currency: String(v?.unitPrice?.currency || 'USD'),
-        compareAtPrice:
-          v?.compareAtUnitPrice?.value != null ? Number(v.compareAtUnitPrice.value) : null,
-        attributes: v.attributes || {},
-        images: Array.isArray(v.images)
-          ? v.images
-              .filter((im) => im && im.url)
-              .map((im) => ({
-                url: String(im.url),
-                width: Number(im.width || 1200),
-                height: Number(im.height || 1200)
-              }))
-          : []
-      }))
+    ? raw.variants.map((v) => {
+        const colorName = v?.attributes?.color?.name || '';
+        const sizeName = v?.attributes?.size?.name || '';
+        const rawVarName =
+          colorName && sizeName
+            ? `${colorName} / ${sizeName}`
+            : sizeName || colorName || String(v.name || 'Standard');
+        const cleanVarName = rawVarName.replace(/\s*[—–-]\s*\$\d+(?:\.\d{2})?(?:\s*[A-Z]{3})?\s*$/, '');
+
+        return {
+          id: String(v.id || ''),
+          name: cleanVarName,
+          sku: String(v.sku || ''),
+          available:
+            v?.stock?.type === 'UNLIMITED' ||
+            (typeof v?.stock?.inStock === 'number' && v.stock.inStock > 0) ||
+            raw?.state?.type === 'AVAILABLE',
+          stockType: String(v?.stock?.type || ''),
+          inStock: typeof v?.stock?.inStock === 'number' ? v.stock.inStock : null,
+          price: Number(v?.unitPrice?.value ?? 0),
+          currency: String(v?.unitPrice?.currency || 'USD'),
+          compareAtPrice:
+            v?.compareAtUnitPrice?.value != null ? Number(v.compareAtUnitPrice.value) : null,
+          attributes: v.attributes || {},
+          images: Array.isArray(v.images)
+            ? v.images
+                .filter((im) => im && im.url)
+                .map((im) => ({
+                  url: String(im.url),
+                  width: Number(im.width || 1200),
+                  height: Number(im.height || 1200)
+                }))
+            : []
+        };
+      })
     : [];
 
-  const images = Array.isArray(raw.images)
-    ? raw.images
-        .filter((im) => im && im.url)
-        .map((im) => ({
-          url: String(im.url),
-          width: Number(im.width || 1200),
-          height: Number(im.height || 1200)
-        }))
-    : variants[0]?.images || [];
+  const images =
+    Array.isArray(raw.images) && raw.images.length > 0
+      ? raw.images
+          .filter((im) => im && im.url)
+          .map((im) => ({
+            url: String(im.url),
+            width: Number(im.width || 1200),
+            height: Number(im.height || 1200)
+          }))
+      : variants[0]?.images || [];
 
   const prices = variants.map((v) => v.price).filter((n) => Number.isFinite(n));
   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
@@ -151,9 +326,14 @@ function normalizeProduct(raw, collectionSlugs = []) {
 
   return {
     id: String(raw.id || raw.slug || ''),
+    canonicalKey: cls.canonicalKey,
     slug: String(raw.slug || ''),
     name: String(raw.name || 'Untitled Release'),
-    descriptionHtml: String(raw.description || ''),
+    department: cls.department,
+    boutique: cls.boutique,
+    productType: cls.productType,
+    badgeLabel: cls.badgeLabel,
+    descriptionHtml: sanitizeConsumerDescriptionHtml(raw.description || ''),
     state: String(raw?.state?.type || 'AVAILABLE'),
     available: Boolean(anyVariantAvailable),
     minPrice,
@@ -163,12 +343,14 @@ function normalizeProduct(raw, collectionSlugs = []) {
     images,
     variants,
     collections: collectionSlugs,
+    isSampleBlueprint: false,
     updatedAt: String(raw.updatedAt || raw.createdAt || new Date().toISOString())
   };
 }
 
 function main() {
   const includeSoldOut = process.argv.includes('--include-sold-out');
+  const setPublicLive = process.argv.includes('--go-live');
   const existing = fs.existsSync(catalogPath)
     ? JSON.parse(fs.readFileSync(catalogPath, 'utf-8'))
     : {};
@@ -182,12 +364,16 @@ function main() {
     throw new Error('Missing FOURTHWALL_STOREFRONT_TOKEN in raggiesoft-deployment-tools/.env');
   }
 
-  // 1. Fetch all collections
+  const completeAlbums = loadVerifiedCompleteAlbums();
+  const completeAlbumsByNormTitle = new Map(
+    completeAlbums.map((a) => [normalizeKey(a.title), a])
+  );
+
+  // 1. Fetch all collections & map membership
   const colUrl = `https://storefront-api.fourthwall.com/v1/collections?storefront_token=${encodeURIComponent(token)}&size=50`;
   const colPayload = fetchJsonViaCurl(colUrl);
   const rawCollections = Array.isArray(colPayload?.results) ? colPayload.results : [];
 
-  // Map each product slug -> list of collection slugs it belongs to
   const productCollectionsMap = new Map();
   const normalizedCollections = [];
 
@@ -205,7 +391,6 @@ function main() {
         const pId = String(item.id || '');
         const pSlug = String(item.slug || '');
         if (!pSlug || RETIRED_LEGACY_BUNDLE_IDS.has(pId)) continue;
-        // Skip archived/sold-out products when counting active collection items unless requested
         const isAvail = item?.state?.type === 'AVAILABLE';
         if (!isAvail && !includeSoldOut) continue;
         memberSlugs.push(pSlug);
@@ -230,7 +415,7 @@ function main() {
     }
   }
 
-  // 2. Fetch all products from the canonical `all` collection
+  // 2. Fetch all products across all pages of `collections/all/products`
   const rawAllProducts = [];
   let allPage = 0;
   while (true) {
@@ -242,27 +427,225 @@ function main() {
     allPage += 1;
   }
 
-  const normalizedProducts = rawAllProducts
-    .filter((p) => !RETIRED_LEGACY_BUNDLE_IDS.has(String(p?.id || '')))
-    .map((p) => normalizeProduct(p, productCollectionsMap.get(String(p.slug || '')) || []))
-    .filter((p) => (includeSoldOut ? true : p.available));
+  // 3. Separate POD items vs Digital Album format SKUs, merging multiple format SKUs
+  //    of the same album into ONE unified single Album Card!
+  const podItems = [];
+  const albumGroups = new Map(); // albumSlug -> { album, skus: [] }
 
+  for (const raw of rawAllProducts) {
+    const rawId = String(raw?.id || '');
+    if (!rawId || RETIRED_LEGACY_BUNDLE_IDS.has(rawId)) continue;
+    const isAvail = raw?.state?.type === 'AVAILABLE';
+    if (!isAvail && !includeSoldOut) continue;
+
+    const cls = classifyFourthwallProduct(raw, completeAlbumsByNormTitle);
+    if (cls.isAlbumEdition) {
+      // Strictly skip any digital album not verified as 100% audio-complete!
+      if (!cls.matchedAlbum) continue;
+      const aSlug = cls.matchedAlbum.slug;
+      if (!albumGroups.has(aSlug)) {
+        albumGroups.set(aSlug, { album: cls.matchedAlbum, editions: [] });
+      }
+      albumGroups.get(aSlug).editions.push({
+        raw,
+        editionKind: cls.editionKind,
+        editionLabel: cls.editionLabel,
+        collections: productCollectionsMap.get(String(raw.slug || '')) || []
+      });
+    } else {
+      const podProd = normalizePodProduct(
+        raw,
+        cls,
+        productCollectionsMap.get(String(raw.slug || '')) || []
+      );
+      if (includeSoldOut || podProd.available) {
+        podItems.push(podProd);
+      }
+    }
+  }
+
+  const unifiedAlbums = [];
+  const primaryFlacVariantByAlbumSlug = new Map();
+
+  for (const [albumSlug, group] of albumGroups.entries()) {
+    const { album, editions } = group;
+    // Sort editions by price ascending (e.g., Standard $8 -> FLAC $12 -> WAV $15)
+    const mergedVariants = [];
+    const mergedImages = [];
+    const mergedCollections = new Set([album.artistSlug, 'albums']);
+    let bestDescription = '';
+
+    for (const ed of editions) {
+      for (const c of ed.collections) mergedCollections.add(c);
+      const v0 = Array.isArray(ed.raw.variants) ? ed.raw.variants[0] : null;
+      if (!v0?.id) continue;
+      const priceVal = Number(v0?.unitPrice?.value ?? 12);
+      const curr = String(v0?.unitPrice?.currency || 'USD');
+
+      mergedVariants.push({
+        id: String(v0.id),
+        editionKind: ed.editionKind,
+        productId: String(ed.raw.id),
+        productSlug: String(ed.raw.slug || ''),
+        name: ed.editionLabel,
+        sku: String(v0.sku || ''),
+        available: true,
+        stockType: String(v0?.stock?.type || 'UNLIMITED'),
+        inStock: null,
+        price: priceVal,
+        currency: curr,
+        compareAtPrice: null,
+        attributes: {},
+        images: []
+      });
+
+      if (ed.editionKind === 'flac' || !primaryFlacVariantByAlbumSlug.has(albumSlug)) {
+        primaryFlacVariantByAlbumSlug.set(albumSlug, String(v0.id));
+      }
+
+      if (Array.isArray(ed.raw.images)) {
+        for (const im of ed.raw.images) {
+          if (im?.url && !mergedImages.some((x) => x.url === im.url)) {
+            mergedImages.push({
+              url: String(im.url),
+              width: Number(im.width || 1400),
+              height: Number(im.height || 1400)
+            });
+          }
+        }
+      }
+
+      if (!bestDescription || ed.editionKind === 'flac') {
+        bestDescription = sanitizeConsumerDescriptionHtml(ed.raw.description || '');
+      }
+    }
+
+    if (mergedVariants.length === 0) continue;
+    mergedVariants.sort((a, b) => a.price - b.price);
+
+    const prices = mergedVariants.map((v) => v.price);
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
+    const primarySlug = mergedVariants[0].productSlug || `${albumSlug}-lossless-flac-vault`;
+    const badgeLabel =
+      mergedVariants.length > 1
+        ? `${mergedVariants.length} Harper Formats`
+        : mergedVariants[0].editionKind === 'flac'
+          ? 'Lossless FLAC Vault'
+          : 'Album Archive';
+
+    unifiedAlbums.push({
+      id: String(editions[0].raw.id),
+      canonicalKey: `album-${albumSlug}`,
+      albumSlug,
+      slug: primarySlug,
+      name: `${album.title}${album.year ? ` (${album.year})` : ''}`,
+      department: 'music',
+      boutique: album.artistSlug,
+      productType: 'albums',
+      badgeLabel,
+      descriptionHtml: bestDescription,
+      state: 'AVAILABLE',
+      available: true,
+      minPrice,
+      maxPrice,
+      currency: mergedVariants[0].currency || 'USD',
+      primaryImage: mergedImages[0]?.url || album.artwork || '',
+      images: mergedImages,
+      variants: mergedVariants,
+      collections: [...mergedCollections],
+      isSampleBlueprint: false,
+      updatedAt: String(editions[0].raw.updatedAt || new Date().toISOString())
+    });
+  }
+
+  // 4. Assemble the 4 Complete Multi-Album Collector Box-Set Bundles whenever
+  //    100% of their constituent albums exist in `primaryFlacVariantByAlbumSlug`!
+  const liveBundles = [];
+  for (const b of ERA_BUNDLE_SPECS) {
+    const memberVarIds = (b.requiredAlbumSlugs || [])
+      .map((s) => primaryFlacVariantByAlbumSlug.get(s))
+      .filter(Boolean);
+    if (memberVarIds.length !== b.requiredAlbumSlugs.length) continue;
+
+    liveBundles.push({
+      id: `bundle-${b.slug}`,
+      canonicalKey: `bundle-${b.slug}`,
+      slug: b.slug,
+      name: b.title,
+      department: 'music',
+      boutique: b.boutique,
+      productType: 'bundles',
+      badgeLabel: 'Lossless Box-Set Bundle',
+      descriptionHtml: buildBundleDescriptionHtml(b),
+      state: 'AVAILABLE',
+      available: true,
+      minPrice: b.flacBundlePrice,
+      maxPrice: b.flacBundlePrice,
+      compareAtMin: b.flacCompareAt,
+      compareAtMax: b.flacCompareAt,
+      savingsPct: b.savingsPct,
+      bundlePromoCode: b.promoCode,
+      bundleDiscountUsd: b.flacDiscountUsd,
+      bundleVariantIds: memberVarIds,
+      requiredAlbumSlugs: b.requiredAlbumSlugs,
+      currency: 'USD',
+      primaryImage: b.image,
+      images: [{ url: b.image, width: 1400, height: 1400 }],
+      variants: [
+        {
+          id: `bundle-var-${b.slug}`,
+          name: `Complete ${memberVarIds.length}-Album Lossless FLAC Vault Bundle (Auto-Promo: ${b.promoCode})`,
+          sku: `BUNDLE-${b.promoCode}`,
+          available: true,
+          stockType: 'UNLIMITED',
+          inStock: null,
+          price: b.flacBundlePrice,
+          currency: 'USD',
+          compareAtPrice: b.flacCompareAt,
+          attributes: {},
+          images: []
+        }
+      ],
+      collections: [b.boutique, 'albums', 'bundles'],
+      isSampleBlueprint: false,
+      updatedAt: new Date().toISOString()
+    });
+  }
+
+  // 5. Interleave across categories so "Sort: Featured" showcases a vibrant
+  //    department-store mix across Bundles, Tees, Lossless Albums, Desk Mats, Mugs, & Stickers!
+  const shirts = podItems.filter((p) => p.productType === 'shirts');
+  const pads = podItems.filter((p) => p.productType === 'mousepads');
+  const mugs = podItems.filter((p) => p.productType === 'mugs' || p.productType === 'phone-cases');
+  const stickers = podItems.filter((p) => p.productType === 'stickers');
+
+  const buckets = [liveBundles, shirts, unifiedAlbums, pads, mugs, stickers];
+  const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+  const interleavedProducts = [];
+  for (let i = 0; i < maxLen; i += 1) {
+    for (const bucket of buckets) {
+      if (i < bucket.length) interleavedProducts.push(bucket[i]);
+    }
+  }
+
+  const nextPublicLive = setPublicLive ? true : Boolean(existing.publicLive ?? false);
   const nextSnapshot = {
     syncedAt: new Date().toISOString(),
-    publicLive: Boolean(existing.publicLive ?? false),
+    publicLive: nextPublicLive,
     shopName: String(existing.shopName || 'RaggieSoft Official Storefront'),
     fourthwallShopSlug: String(existing.fourthwallShopSlug || 'raggiesoft-shop'),
     checkoutDomain: String(existing.checkoutDomain || 'raggiesoft-shop.fourthwall.com'),
     apiProxyBase: String(existing.apiProxyBase || '/api/fourthwall'),
     collections: normalizedCollections,
-    products: normalizedProducts
+    products: interleavedProducts
   };
 
   fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
   fs.writeFileSync(catalogPath, `${JSON.stringify(nextSnapshot, null, 2)}\n`, 'utf-8');
 
   console.log(
-    `✅ [store.raggiesoft.com] Synced ${normalizedProducts.length} active product(s) across ${normalizedCollections.length} active collection(s) into src/data/fourthwall-catalog.json.`
+    `✅ [store.raggiesoft.com] Synced ${interleavedProducts.length} unified storefront card(s) (${unifiedAlbums.length} unique albums, ${liveBundles.length} box-set bundles, ${podItems.length} physical POD items) across ${normalizedCollections.length} Fourthwall collection(s) [publicLive=${nextPublicLive}].`
   );
 }
 

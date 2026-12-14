@@ -398,7 +398,7 @@ function renderDocumentShell({
       </div>
 
       <div class="header-actions-mobile">
-        <button type="button" class="bag-trigger-btn" data-open-bag hidden aria-label="Open Shopping Bag">
+        <button type="button" class="bag-trigger-btn" data-open-bag ${pageConfig.publicLive ? '' : 'hidden'} aria-label="Open Shopping Bag">
           <span data-i18n="bagLabel">${escapeHtml(loc.bagLabel)}</span>
           <span class="bag-count-pill" data-bag-count>0</span>
         </button>
@@ -433,7 +433,7 @@ function renderDocumentShell({
     </div>
   </header>
 
-  <div id="store-retail-subbar" class="retail-subbar" hidden role="search" aria-label="Storefront Search and Departments"></div>
+  <div id="store-retail-subbar" class="retail-subbar" ${pageConfig.publicLive ? '' : 'hidden'} role="search" aria-label="Storefront Search and Departments"></div>
 
   <div id="store-preview-ribbon" class="preview-ribbon" hidden role="region" aria-label="Storefront Preview Mode">
     <div class="preview-ribbon-inner">
@@ -512,9 +512,9 @@ function renderDocumentShell({
  *   2. `#store-live-catalog-view` (unlocked via `?preview=1` or `publicLive: true`,
  *      mounting the 17-Boutique header/hero banner and filtered merchandise shelves).
  */
-function renderHomeBody(loc, supportHref = '/support') {
+function renderHomeBody(loc, supportHref = '/support', isPublicLive = false) {
   return `
-    <section id="store-coming-soon-view" aria-labelledby="coming-soon-heading">
+    <section id="store-coming-soon-view" ${isPublicLive ? 'hidden' : ''} aria-labelledby="coming-soon-heading">
       <div class="hero-card">
         <span class="eyebrow" data-i18n="comingSoonEyebrow">${escapeHtml(loc.comingSoonEyebrow)}</span>
         <h1 id="coming-soon-heading" class="hero-title" data-i18n="comingSoonTitle">${escapeHtml(loc.comingSoonTitle)}</h1>
@@ -542,7 +542,7 @@ function renderHomeBody(loc, supportHref = '/support') {
       </div>
     </section>
 
-    <section id="store-live-catalog-view" hidden aria-label="Official Storefront Catalog">
+    <section id="store-live-catalog-view" ${isPublicLive ? '' : 'hidden'} aria-label="Official Storefront Catalog">
       <div id="dynamic-hero-mount"></div>
       <div id="dynamic-catalog-mount"></div>
     </section>
@@ -589,7 +589,10 @@ function renderSupportBody(checkoutDomain, loc, homeHref = '/') {
 }
 
 function renderProductPageBody(product) {
-  const priceLabel = `$${Number(product.minPrice || 0).toFixed(2)} ${product.currency || 'USD'}`;
+  const priceLabel =
+    product.maxPrice && product.maxPrice > product.minPrice
+      ? `$${Number(product.minPrice || 0).toFixed(2)} – $${Number(product.maxPrice || 0).toFixed(2)} ${product.currency || 'USD'}`
+      : `$${Number(product.minPrice || 0).toFixed(2)} ${product.currency || 'USD'}`;
   const firstVar = product.variants?.[0];
   return `
     <nav aria-label="Breadcrumb" style="margin-bottom:1rem;font-size:0.88rem;">
@@ -606,7 +609,7 @@ function renderProductPageBody(product) {
           <p style="font-size:1.35rem;font-weight:800;color:var(--brand-emerald);margin:0.9rem 0;">${escapeHtml(priceLabel)}</p>
           ${
             firstVar?.id
-              ? `<button type="button" class="btn btn-primary" style="width:100%;" data-quick-add="${escapeHtml(firstVar.id)}">Add to Shopping Bag</button>`
+              ? `<button type="button" class="btn btn-primary" style="width:100%;" data-quick-add-id="${escapeHtml(product.id)}">Add to Shopping Bag</button>`
               : ''
           }
         </div>
@@ -620,6 +623,28 @@ function renderProductPageBody(product) {
       </div>
     </article>
   `;
+}
+
+/**
+ * Resolves a guaranteed `1200x630` JPEG OpenGraph card URL on `assets.raggiesoft.com`
+ * with an 8-character SHA-256 `?v=<hash>` cache-buster for any product page
+ * (preferring the album's dedicated `1200x630` `social-preview.jpg` when present,
+ * otherwise falling back to that product's branded `1200x630` Boutique OG card!).
+ */
+function resolveProductOgCardUrl(prod, fallbackHomeOgUrl) {
+  if (prod.albumSlug && prod.boutique) {
+    const albumOgRel = `engine-room-records/artists/${prod.boutique}/${prod.albumSlug}/social-preview.jpg`;
+    if (fs.existsSync(path.join(assetsRepoRoot, albumOgRel))) {
+      return cdnAssetUrlWithHash(albumOgRel);
+    }
+  }
+  if (prod.boutique) {
+    const boutOgRel = `raggiesoft-store/images/og/og-boutique-${prod.boutique}.jpg`;
+    if (fs.existsSync(path.join(assetsRepoRoot, boutOgRel))) {
+      return cdnAssetUrlWithHash(boutOgRel);
+    }
+  }
+  return fallbackHomeOgUrl;
 }
 
 function render404Body() {
@@ -688,8 +713,24 @@ function buildSite() {
   );
   const showcaseCatalog = buildPreviewShowcaseCatalog(completeErrAlbums);
 
+  // Hard Build-Time Gate: Verify zero duplicate album cards exist in `snapshot.products`!
+  const seenAlbumSlugs = new Set();
+  for (const prod of snapshot.products || []) {
+    if (prod.productType === 'albums' && prod.albumSlug) {
+      if (seenAlbumSlugs.has(prod.albumSlug)) {
+        throw new Error(`Duplicate album card detected in fourthwall-catalog.json: ${prod.albumSlug}`);
+      }
+      seenAlbumSlugs.add(prod.albumSlug);
+    }
+  }
+
   // Guardrail check on dynamic catalog descriptions before emitting bundle
-  const serializedCatalogCheck = JSON.stringify({ STORE_LOCALES, BOUTIQUES, showcaseCatalog });
+  const serializedCatalogCheck = JSON.stringify({
+    STORE_LOCALES,
+    BOUTIQUES,
+    showcaseCatalog,
+    liveProducts: snapshot.products || []
+  });
   if (BANNED_SPARKLE_REGEX.test(serializedCatalogCheck)) {
     throw new Error('Banned sparkle glyph detected inside i18n-locales or boutiques-catalog!');
   }
@@ -774,11 +815,16 @@ function buildSite() {
         storeHomeIconUrl,
         storeLogoUrl,
         currentNav: 'home',
-        bodyHtml: renderHomeBody(loc, supportRoute),
+        bodyHtml: renderHomeBody(loc, supportRoute, Boolean(snapshot.publicLive)),
         cssHref,
         dataJsHref,
         appJsHref,
-        pageConfig: { initialBoutique: 'all', initialDepartment: 'all', initialType: 'all' }
+        pageConfig: {
+          publicLive: Boolean(snapshot.publicLive),
+          initialBoutique: 'all',
+          initialDepartment: 'all',
+          initialType: 'all'
+        }
       }),
       'utf-8'
     );
@@ -800,7 +846,7 @@ function buildSite() {
         cssHref,
         dataJsHref,
         appJsHref,
-        pageConfig: {}
+        pageConfig: { publicLive: Boolean(snapshot.publicLive) }
       }),
       'utf-8'
     );
@@ -829,11 +875,12 @@ function buildSite() {
         storeLogoUrl,
         robots: snapshot.publicLive ? 'index, follow' : 'noindex, follow',
         currentNav: 'home',
-        bodyHtml: renderHomeBody(STORE_LOCALES['en-us'], '/support'),
+        bodyHtml: renderHomeBody(STORE_LOCALES['en-us'], '/support', Boolean(snapshot.publicLive)),
         cssHref,
         dataJsHref,
         appJsHref,
         pageConfig: {
+          publicLive: Boolean(snapshot.publicLive),
           initialBoutique: boutique.slug,
           initialDepartment: boutique.department,
           initialType: 'all'
@@ -858,7 +905,7 @@ function buildSite() {
         description: `Official Engine Room Records & RaggieSoft release: ${prod.name}, fulfilled securely via Fourthwall.`,
         canonicalPath: routePath,
         ogType: 'product',
-        ogImage: prod.primaryImage || ogHomeUrl,
+        ogImage: resolveProductOgCardUrl(prod, ogHomeUrl),
         ogImageAlt: `${prod.name} — Official RaggieSoft Storefront Release`,
         storeHomeIconUrl,
         storeLogoUrl,
@@ -868,7 +915,7 @@ function buildSite() {
         cssHref,
         dataJsHref,
         appJsHref,
-        pageConfig: {}
+        pageConfig: { publicLive: Boolean(snapshot.publicLive) }
       }),
       'utf-8'
     );
