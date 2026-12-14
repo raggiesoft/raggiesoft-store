@@ -197,21 +197,9 @@ function filterCompleteAlbumsOnly(errAlbums) {
  * storefront routes (`/` and `/support`) so international search engines index
  * all 8 standard language editions alongside `x-default`.
  */
-function renderHreflangLinks(baseRouteSuffix = '') {
-  const cleanSuffix = baseRouteSuffix === '/' ? '' : baseRouteSuffix;
-  const tags = [];
-  for (const code of SUPPORTED_LOCALE_CODES) {
-    if (code === 'x-valdauran') continue; // Private-use conlang tag omitted from standard search hreflang
-    const spec = STORE_LOCALES[code];
-    const hrefPath = code === 'en-us' ? cleanSuffix || '/' : `/${code}${cleanSuffix}`;
-    tags.push(
-      `  <link rel="alternate" hreflang="${escapeHtml(spec.htmlLang || code)}" href="${SITE_ORIGIN}${hrefPath}" />`
-    );
-  }
-  tags.push(
-    `  <link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${cleanSuffix || '/'}" />`
-  );
-  return tags.join('\n');
+function renderHreflangLinks(_baseRouteSuffix = '') {
+  // Standardized on single canonical `en-US` edition (no multi-locale hreflang alternates).
+  return '';
 }
 
 /**

@@ -2,15 +2,7 @@
   "publicLive": true,
   "syncedAt": "2026-12-14T04:40:55.081Z",
   "supportedLocales": [
-    "en-us",
-    "x-valdauran",
-    "fr-ca",
-    "en-gb",
-    "en-ca",
-    "de",
-    "fr",
-    "cs",
-    "la"
+    "en-us"
   ],
   "boutiqueCount": 17,
   "showcaseItemCount": 100,

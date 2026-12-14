@@ -117,53 +117,25 @@
   }
 
   /* --------------------------------------------------------------------------
-   * 1. 9-LANGUAGE DETECTION & LIVE NETWORK FLAG SYNCHRONIZATION
+   * 1. CANONICAL `en-US` DOCUMENT LANGUAGE & STALE COOKIE CLEANUP
    * -------------------------------------------------------------------------- */
-  function readNetworkLocaleCookie() {
-    try {
-      const parts = (document.cookie || '').split(';');
-      for (let i = 0; i < parts.length; i++) {
-        const kv = parts[i].trim();
-        if (kv.indexOf(LOCALE_COOKIE_KEY + '=') === 0) {
-          const val = decodeURIComponent(kv.slice(LOCALE_COOKIE_KEY.length + 1)).toLowerCase();
-          if (cfg.locales && cfg.locales[val]) return val;
-        }
-      }
-    } catch {
-      // Ignore cookie parse error
-    }
-    return '';
-  }
-
   function detectActiveLocale() {
     try {
-      const params = new URLSearchParams(window.location.search || '');
-      const qLang = (params.get('lang') || params.get('locale') || '').toLowerCase();
-      if (qLang && cfg.locales && cfg.locales[qLang]) return qLang;
+      localStorage.removeItem(LOCALE_COOKIE_KEY);
+      document.cookie =
+        LOCALE_COOKIE_KEY + '=; Path=/; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      document.cookie =
+        LOCALE_COOKIE_KEY +
+        '=; Domain=.raggiesoft.com; Path=/; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure';
     } catch {
-      // Ignore
+      // Ignore storage restrictions
     }
-    const fromCookie = readNetworkLocaleCookie();
-    if (fromCookie) return fromCookie;
-    try {
-      const fromStorage = (localStorage.getItem(LOCALE_COOKIE_KEY) || '').toLowerCase();
-      if (fromStorage && cfg.locales && cfg.locales[fromStorage]) return fromStorage;
-    } catch {
-      // Ignore
-    }
-    return cfg.defaultLocale && cfg.locales && cfg.locales[cfg.defaultLocale]
-      ? cfg.defaultLocale
-      : 'en-us';
+    return 'en-us';
   }
 
   function applyLocaleToDocumentChrome() {
-    const spec = (cfg.locales && cfg.locales[state.locale]) || {};
-    document.documentElement.setAttribute('lang', spec.htmlLang || state.locale || 'en-US');
-    if (spec.suppressTranslate) {
-      document.documentElement.setAttribute('translate', 'no');
-    } else {
-      document.documentElement.removeAttribute('translate');
-    }
+    document.documentElement.setAttribute('lang', 'en-US');
+    document.documentElement.removeAttribute('translate');
 
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       const key = el.getAttribute('data-i18n');
@@ -2848,23 +2820,6 @@
       if (e.key === 'Escape') {
         closeProductDetail();
         closeCartDrawer();
-      }
-    });
-
-    // Live 9-Language Flag Switcher event from `raggiesoft-network.js`!
-    window.addEventListener('rs:locale-change', function (ev) {
-      const next = ev && ev.detail && ev.detail.locale ? String(ev.detail.locale).toLowerCase() : '';
-      if (next && cfg.locales && cfg.locales[next]) {
-        state.locale = next;
-        renderAll();
-        renderCartDrawer();
-      }
-    });
-
-    window.addEventListener('storage', function (ev) {
-      if (ev.key === LOCALE_COOKIE_KEY && ev.newValue && cfg.locales && cfg.locales[ev.newValue]) {
-        state.locale = ev.newValue;
-        renderAll();
       }
     });
   }
