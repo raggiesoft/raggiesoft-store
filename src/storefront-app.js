@@ -201,6 +201,7 @@
           'bundles',
           'shirts',
           'mousepads',
+          'mugs',
           'phone-cases',
           'stickers',
           'desk-tech'
@@ -425,15 +426,63 @@
     return res.json();
   }
 
+  function normalizeTitleKey(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/&amp;/g, ' ')
+      .replace(/\(\d{4}\)\s*$/, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
   function classifyLiveProduct(raw) {
+    const rawName = String(raw.name || '').trim();
     const slug = String(raw.slug || '').toLowerCase();
-    const name = String(raw.name || '').toLowerCase();
+    const name = rawName.toLowerCase();
     const combined = slug + ' ' + name;
 
+    const isAlbumEdition =
+      name.includes('lossless flac') ||
+      name.includes('studio master archive') ||
+      name.includes('standard digital archive') ||
+      slug.includes('lossless-flac') ||
+      slug.includes('studio-master-archive') ||
+      slug.includes('standard-digital-archive');
+
+    if (isAlbumEdition) {
+      const baseTitle = rawName
+        .split(/\s+[—–-]\s+(?:Lossless|Studio Master|Standard Digital)/i)[0]
+        .trim();
+      const normBase = normalizeTitleKey(baseTitle);
+      let matchedShowcaseAlbum = null;
+      for (let i = 0; i < state.showcaseProducts.length; i++) {
+        const sp = state.showcaseProducts[i];
+        if (sp.productType === 'albums' && normalizeTitleKey(sp.name) === normBase) {
+          matchedShowcaseAlbum = sp;
+          break;
+        }
+      }
+      return {
+        isAlbumEdition: true,
+        matchedShowcaseAlbum: matchedShowcaseAlbum,
+        boutique: (matchedShowcaseAlbum && matchedShowcaseAlbum.boutique) || 'engine-room-records',
+        department: 'music',
+        productType: 'albums'
+      };
+    }
+
+    const sortedBoutiques = (cfg.boutiques || []).slice().sort(function (a, b) {
+      return b.name.length - a.name.length;
+    });
     let boutique = 'raggiesoft';
-    for (let i = 0; i < (cfg.boutiques || []).length; i++) {
-      const b = cfg.boutiques[i];
-      if (combined.includes(b.slug) || combined.includes(b.name.toLowerCase())) {
+    for (let i = 0; i < sortedBoutiques.length; i++) {
+      const b = sortedBoutiques[i];
+      const shortB = b.name.toLowerCase().replace(/^raggiesoft\s+/, '');
+      if (
+        combined.includes(b.slug) ||
+        name.includes(b.name.toLowerCase()) ||
+        (b.slug !== 'raggiesoft' && name.includes(shortB))
+      ) {
         boutique = b.slug;
         break;
       }
@@ -441,24 +490,46 @@
     const bSpec = boutiqueMap[boutique] || { department: 'games-and-studio' };
 
     let productType = 'shirts';
-    if (combined.includes('bundle') || combined.includes('collection')) productType = 'bundles';
-    else if (combined.includes('.wav') || combined.includes('studio master'))
-      productType = 'albums-wav';
-    else if (combined.includes('digital')) productType = 'albums-digital';
-    else if (combined.includes('mousepad') || combined.includes('desk mat'))
+    let kindPrefix = 'tee';
+    let badgeLabel = 'Crew Tee';
+    if (combined.includes('mousepad') || combined.includes('desk mat') || combined.includes('mouse pad')) {
       productType = 'mousepads';
-    else if (combined.includes('case') || combined.includes('shell')) productType = 'phone-cases';
-    else if (combined.includes('sticker')) productType = 'stickers';
+      kindPrefix = 'pad';
+      badgeLabel = '31.5" Desk Mat';
+    } else if (combined.includes('mug') || combined.includes('tumbler')) {
+      productType = 'mugs';
+      kindPrefix = 'mug';
+      badgeLabel = 'Studio Mug';
+    } else if (combined.includes('case') || combined.includes('shell')) {
+      productType = 'phone-cases';
+      kindPrefix = 'case';
+      badgeLabel = 'iPhone Case';
+    } else if (combined.includes('sticker')) {
+      productType = 'stickers';
+      kindPrefix = 'sticker';
+      badgeLabel = 'Die-Cut Sticker';
+    }
 
-    return { boutique: boutique, department: bSpec.department, productType: productType };
+    return {
+      isAlbumEdition: false,
+      boutique: boutique,
+      department: bSpec.department,
+      productType: productType,
+      badgeLabel: badgeLabel,
+      canonicalKey: kindPrefix + '-' + boutique
+    };
   }
 
   function normalizeBrowserProduct(raw) {
+    const cls = classifyLiveProduct(raw);
     const variants = Array.isArray(raw.variants)
       ? raw.variants.map(function (v) {
+          const cName = v.attributes && v.attributes.color && v.attributes.color.name;
+          const sName = v.attributes && v.attributes.size && v.attributes.size.name;
+          const label = cName && sName ? cName + ' / ' + sName : sName || cName || String(v.name || 'Standard');
           return {
             id: String(v.id || ''),
-            name: String(v.name || 'Standard'),
+            name: label.replace(/\s*[—–-]\s*\$\d+(?:\.\d{2})?(?:\s*[A-Z]{3})?\s*$/, ''),
             available:
               (v.stock && v.stock.type === 'UNLIMITED') ||
               (v.stock && typeof v.stock.inStock === 'number' && v.stock.inStock > 0),
@@ -476,6 +547,7 @@
       return v.price;
     });
     const minPrice = prices.length ? Math.min.apply(null, prices) : 0;
+    const maxPrice = prices.length ? Math.max.apply(null, prices) : 0;
     const isAvail =
       raw.state &&
       raw.state.type === 'AVAILABLE' &&
@@ -483,19 +555,54 @@
         variants.some(function (v) {
           return v.available;
         }));
-    const cls = classifyLiveProduct(raw);
+
+    if (cls.isAlbumEdition) {
+      if (!cls.matchedShowcaseAlbum) {
+        return null; // Reject incomplete albums
+      }
+      const sp = cls.matchedShowcaseAlbum;
+      const lower = String(raw.name || '').toLowerCase();
+      let edLabel = 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)';
+      if (lower.includes('.wav') || lower.includes('studio master archive')) {
+        edLabel = 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)';
+      } else if (lower.includes('standard digital') || lower.includes('mp3')) {
+        edLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art)';
+      }
+      if (variants[0]) variants[0].name = edLabel;
+      return {
+        id: String(raw.id || raw.slug || ''),
+        canonicalKey: sp.canonicalKey,
+        albumSlug: sp.albumSlug,
+        slug: String(raw.slug || ''),
+        name: sp.name,
+        department: 'music',
+        boutique: sp.boutique,
+        productType: 'albums',
+        badgeLabel: 'Lossless FLAC Vault',
+        descriptionHtml: String(raw.description || sp.descriptionHtml || ''),
+        available: Boolean(isAvail),
+        minPrice: minPrice,
+        maxPrice: maxPrice,
+        currency: (variants[0] && variants[0].currency) || 'USD',
+        primaryImage: (imgs[0] && imgs[0].url) || sp.primaryImage || '',
+        variants: variants,
+        isSampleBlueprint: false
+      };
+    }
 
     return {
       id: String(raw.id || raw.slug || ''),
+      canonicalKey: cls.canonicalKey,
       slug: String(raw.slug || ''),
       name: String(raw.name || 'Untitled Release'),
       department: cls.department,
       boutique: cls.boutique,
       productType: cls.productType,
-      badgeLabel: variants.length > 1 ? variants.length + ' Options' : 'Direct',
+      badgeLabel: cls.badgeLabel || (variants.length > 1 ? variants.length + ' Options' : 'Official'),
       descriptionHtml: String(raw.description || ''),
       available: Boolean(isAvail),
       minPrice: minPrice,
+      maxPrice: maxPrice,
       currency: (variants[0] && variants[0].currency) || 'USD',
       primaryImage: (imgs[0] && imgs[0].url) || '',
       variants: variants,
@@ -503,20 +610,97 @@
     };
   }
 
+  function consolidateBrowserLiveCatalog(normalizedItems) {
+    const pods = [];
+    const albumBySlug = {};
+    const flacVarByAlbum = {};
+
+    normalizedItems.forEach(function (item) {
+      if (!item || !item.available) return;
+      if (item.productType === 'albums' && item.albumSlug) {
+        if (!albumBySlug[item.albumSlug]) {
+          albumBySlug[item.albumSlug] = Object.assign({}, item, {
+            variants: item.variants.slice()
+          });
+        } else {
+          const target = albumBySlug[item.albumSlug];
+          item.variants.forEach(function (v) {
+            if (
+              !target.variants.some(function (ev) {
+                return ev.id === v.id;
+              })
+            ) {
+              target.variants.push(v);
+            }
+          });
+          target.variants.sort(function (a, b) {
+            return a.price - b.price;
+          });
+          target.minPrice = target.variants[0].price;
+          target.maxPrice = target.variants[target.variants.length - 1].price;
+          if (target.variants.length > 1) {
+            target.badgeLabel = target.variants.length + ' Harper Formats';
+          }
+        }
+        if (item.variants[0] && (!flacVarByAlbum[item.albumSlug] || item.variants[0].name.includes('FLAC'))) {
+          flacVarByAlbum[item.albumSlug] = item.variants[0].id;
+        }
+      } else {
+        pods.push(item);
+      }
+    });
+
+    const albums = Object.keys(albumBySlug).map(function (k) {
+      return albumBySlug[k];
+    });
+
+    // Rebuild the 4 complete Collector Box-Set Bundles against live Fourthwall variant IDs
+    const bundles = [];
+    state.showcaseProducts.forEach(function (sp) {
+      if (sp.productType !== 'bundles' || !Array.isArray(sp.requiredAlbumSlugs)) return;
+      const memberVarIds = sp.requiredAlbumSlugs
+        .map(function (s) {
+          return flacVarByAlbum[s];
+        })
+        .filter(Boolean);
+      if (memberVarIds.length === sp.requiredAlbumSlugs.length) {
+        bundles.push(
+          Object.assign({}, sp, {
+            id: 'bundle-' + sp.slug,
+            bundleVariantIds: memberVarIds,
+            isSampleBlueprint: false
+          })
+        );
+      }
+    });
+
+    return bundles.concat(pods, albums);
+  }
+
   async function refreshLiveFourthwallCatalog() {
     try {
-      const data = await fwFetchJson('/collections/all/products?size=50');
-      const results = Array.isArray(data && data.results) ? data.results : [];
-      const activeOnly = results
+      const allRaw = [];
+      let page = 0;
+      while (page < 10) {
+        const data = await fwFetchJson('/collections/all/products?page=' + page + '&size=50');
+        const batch = Array.isArray(data && data.results) ? data.results : [];
+        for (let i = 0; i < batch.length; i++) {
+          allRaw.push(batch[i]);
+        }
+        if (!data || !data.paging || data.paging.hasNextPage === false || batch.length === 0) break;
+        page += 1;
+      }
+
+      const normalized = allRaw
         .filter(function (raw) {
           return !(raw && raw.id && RETIRED_LEGACY_BUNDLE_IDS[String(raw.id)]);
         })
         .map(normalizeBrowserProduct)
-        .filter(function (p) {
-          return p.available;
-        });
-      state.liveProducts = activeOnly;
-      if (activeOnly.length > 0) {
+        .filter(Boolean);
+
+      const consolidated = consolidateBrowserLiveCatalog(normalized);
+      if (consolidated.length > 0) {
+        state.liveProducts = consolidated;
         state.catalogSource = 'live';
       }
     } catch {
@@ -635,6 +819,33 @@
     return created.id;
   }
 
+  async function addLiveVariantsBatchToBag(variantIds) {
+    if (!Array.isArray(variantIds) || variantIds.length === 0 || state.cartBusy) return;
+    state.cartBusy = true;
+    renderCartDrawer();
+    try {
+      const cartId = await ensureLiveCartId();
+      const items = variantIds.map(function (vid) {
+        return { variantId: vid, quantity: 1 };
+      });
+      state.liveCart = await fwFetchJson('/carts/' + encodeURIComponent(cartId) + '/add', {
+        method: 'POST',
+        body: JSON.stringify({ items: items })
+      });
+      updateBagBadge();
+      openCartDrawer();
+    } catch (err) {
+      window.alert(
+        'Could not add bundle to Fourthwall Bag (' +
+          (err && err.message ? err.message : 'network error') +
+          ').'
+      );
+    } finally {
+      state.cartBusy = false;
+      renderCartDrawer();
+    }
+  }
+
   async function addLiveVariantToBag(variantId, quantity) {
     if (!variantId || state.cartBusy) return;
     state.cartBusy = true;
@@ -709,8 +920,19 @@
   function findProductById(prodId) {
     if (!prodId) return null;
     const pool = getActivePool();
+    const stripped = String(prodId).replace(/^preview-/, '');
     for (let i = 0; i < pool.length; i++) {
-      if (pool[i].id === prodId || pool[i].slug === prodId) return pool[i];
+      const p = pool[i];
+      if (
+        p.id === prodId ||
+        p.slug === prodId ||
+        p.canonicalKey === prodId ||
+        p.canonicalKey === stripped ||
+        p.id === stripped ||
+        p.slug === stripped
+      ) {
+        return p;
+      }
     }
     return null;
   }
@@ -724,8 +946,15 @@
         prod.productType === 'albums-digital'
       );
     }
+    if (typeSlug === 'mugs' || typeSlug === 'phone-cases') {
+      return prod.productType === 'mugs' || prod.productType === 'phone-cases';
+    }
     if (typeSlug === 'desk-tech') {
-      return prod.productType === 'mousepads' || prod.productType === 'phone-cases';
+      return (
+        prod.productType === 'mousepads' ||
+        prod.productType === 'mugs' ||
+        prod.productType === 'phone-cases'
+      );
     }
     return prod.productType === typeSlug;
   }
@@ -793,7 +1022,7 @@
       { slug: 'bundles', label: t('typeBundles') },
       { slug: 'shirts', label: t('typeShirts') },
       { slug: 'mousepads', label: t('typeMousepads') },
-      { slug: 'phone-cases', label: t('typePhoneCases') },
+      { slug: 'mugs', label: t('typeMugs') || t('typePhoneCases') },
       { slug: 'stickers', label: t('typeStickers') },
       { slug: 'desk-tech', label: t('typeDeskTech') }
     ];
@@ -1032,9 +1261,9 @@
         cta2Label: t('slide1Cta2'),
         cta2Attr: 'data-nav-quick="deals"',
         productIds: [
-          'preview-bundle-the-freedom-era-collection',
-          'preview-tee-the-stardust-engine',
-          'preview-album-2011-starfield-calibration'
+          'bundle-the-freedom-era-collection',
+          'tee-the-stardust-engine',
+          'album-2011-starfield-calibration'
         ]
       },
       {
@@ -1047,9 +1276,9 @@
         cta2Label: t('slide2Cta2'),
         cta2Attr: 'data-select-boutique="silver-gauntlet-of-aethel"',
         productIds: [
-          'preview-pad-silver-gauntlet-of-aethel',
-          'preview-pad-cedar-run',
-          'preview-tee-silver-gauntlet-of-aethel'
+          'pad-silver-gauntlet-of-aethel',
+          'pad-cedar-run',
+          'pad-mana-canvas'
         ]
       },
       {
@@ -1062,9 +1291,9 @@
         cta2Label: t('slide3Cta2'),
         cta2Attr: 'data-select-boutique="the-paper-wall"',
         productIds: [
-          'preview-bundle-static-and-silence-complete-opera-bundle',
-          'preview-bundle-eleventh-child-complete-opera-bundle',
-          'preview-bundle-the-apex-cold-war-collection'
+          'bundle-static-and-silence-complete-opera-bundle',
+          'bundle-eleventh-child-complete-opera-bundle',
+          'bundle-the-apex-cold-war-collection'
         ]
       },
       {
@@ -1077,9 +1306,9 @@
         cta2Label: t('slide4Cta2'),
         cta2Attr: 'data-nav-quick="under10"',
         productIds: [
-          'preview-tee-runebreaker',
-          'preview-album-1992-runebreaker-ost',
-          'preview-pad-storetrainer'
+          'pad-runebreaker',
+          'album-1992-runebreaker-ost',
+          'sticker-storetrainer'
         ]
       }
     ];
@@ -1210,14 +1439,14 @@
         ctaLabel: t('quad1Link'),
         ctaAttr: 'data-nav-quick="deals"',
         tiles: [
-          { id: 'preview-bundle-the-freedom-era-collection', label: 'Freedom Era (5 Albums)' },
-          { id: 'preview-bundle-the-apex-cold-war-collection', label: 'Apex Cold War (3 Albums)' },
+          { id: 'bundle-the-freedom-era-collection', label: 'Freedom Era (5 Albums)' },
+          { id: 'bundle-the-apex-cold-war-collection', label: 'Apex Cold War (3 Albums)' },
           {
-            id: 'preview-bundle-static-and-silence-complete-opera-bundle',
+            id: 'bundle-static-and-silence-complete-opera-bundle',
             label: 'Static & Silence Opera'
           },
           {
-            id: 'preview-bundle-eleventh-child-complete-opera-bundle',
+            id: 'bundle-eleventh-child-complete-opera-bundle',
             label: 'The Eleventh Child Opera'
           }
         ]
@@ -1227,10 +1456,10 @@
         ctaLabel: t('quad2Link'),
         ctaAttr: 'data-nav-quick="shirts"',
         tiles: [
-          { id: 'preview-tee-the-stardust-engine', label: 'The Stardust Engine' },
-          { id: 'preview-tee-crimson-node', label: 'Crimson Node' },
-          { id: 'preview-tee-silver-gauntlet-of-aethel', label: 'Silver Gauntlet of Aethel' },
-          { id: 'preview-tee-runebreaker', label: 'Runebreaker' }
+          { id: 'tee-the-stardust-engine', label: 'The Stardust Engine' },
+          { id: 'tee-crimson-node', label: 'Crimson Node' },
+          { id: 'tee-the-paper-wall', label: 'The Paper Wall' },
+          { id: 'tee-project-knox', label: 'Project: KNOX' }
         ]
       },
       {
@@ -1238,10 +1467,10 @@
         ctaLabel: t('quad3Link'),
         ctaAttr: 'data-nav-quick="desk-tech"',
         tiles: [
-          { id: 'preview-pad-silver-gauntlet-of-aethel', label: 'Aethel 31" Desk Mat' },
-          { id: 'preview-pad-cedar-run', label: 'Cedar Run Milky Way Mat' },
-          { id: 'preview-case-crimson-node', label: 'Crimson Node iPhone Case' },
-          { id: 'preview-case-project-knox', label: 'Project: KNOX iPhone Case' }
+          { id: 'pad-silver-gauntlet-of-aethel', label: 'Aethel 31.5" Desk Mat' },
+          { id: 'pad-cedar-run', label: 'Cedar Run Milky Way Mat' },
+          { id: 'mug-ocean-view-archives', label: 'Ocean View Studio Mug' },
+          { id: 'mug-story-crossroads', label: 'Story Crossroads Mug' }
         ]
       },
       {
@@ -1249,10 +1478,10 @@
         ctaLabel: t('quad4Link'),
         ctaAttr: 'data-nav-quick="under10"',
         tiles: [
-          { id: 'preview-sticker-cedar-run', label: 'Cedar Run Sticker ($5)' },
-          { id: 'preview-sticker-the-stardust-engine', label: 'Stardust Sticker ($5)' },
-          { id: 'preview-album-2011-starfield-calibration', label: 'Starfield Calibration ($8+)' },
-          { id: 'preview-album-2002-crimson-node', label: 'Crimson Node ($8+)' }
+          { id: 'sticker-firelight', label: 'Firelight Sticker ($5.50)' },
+          { id: 'sticker-the-hoshizora-ensemble', label: 'Hoshizora Sticker ($5.50)' },
+          { id: 'sticker-storetrainer', label: 'StoreTrainer ST98 ($5.50)' },
+          { id: 'album-1978-voyages-on-the-seto-inland-sea', label: 'Seto Inland Sea FLAC' }
         ]
       }
     ];
@@ -1309,38 +1538,38 @@
       {
         type: 'albums',
         label: t('typeAlbumsAll'),
-        hint: '$8 – $15',
-        prodId: 'preview-album-2011-starfield-calibration'
+        hint: '$12.00',
+        prodId: 'album-2011-starfield-calibration'
       },
       {
         type: 'bundles',
         label: t('typeBundles'),
-        hint: t('saveBadgePrefix') + ' 20–38%',
-        prodId: 'preview-bundle-the-freedom-era-collection'
+        hint: t('saveBadgePrefix') + ' 21–37%',
+        prodId: 'bundle-the-freedom-era-collection'
       },
       {
         type: 'shirts',
         label: t('typeShirts'),
         hint: '$28.00',
-        prodId: 'preview-tee-the-stardust-engine'
+        prodId: 'tee-the-stardust-engine'
       },
       {
         type: 'mousepads',
         label: t('typeMousepads'),
-        hint: '$22 – $28',
-        prodId: 'preview-pad-silver-gauntlet-of-aethel'
+        hint: '$28.00',
+        prodId: 'pad-silver-gauntlet-of-aethel'
       },
       {
-        type: 'phone-cases',
-        label: t('typePhoneCases'),
-        hint: '$24.00',
-        prodId: 'preview-case-crimson-node'
+        type: 'mugs',
+        label: t('typeMugs') || t('typePhoneCases'),
+        hint: '$18.00',
+        prodId: 'mug-story-crossroads'
       },
       {
         type: 'stickers',
         label: t('typeStickers'),
-        hint: '$5 – $6',
-        prodId: 'preview-sticker-cedar-run'
+        hint: '$5.50',
+        prodId: 'sticker-firelight'
       }
     ];
 
@@ -1475,18 +1704,18 @@
     // Shelf 1: Trending Across RaggieSoft (12 diverse bestsellers across 12 properties!)
     const trendingItems = pickProductsByIds(
       [
-        'preview-tee-the-stardust-engine',
-        'preview-album-2002-crimson-node',
-        'preview-pad-silver-gauntlet-of-aethel',
-        'preview-tee-cedar-run',
-        'preview-album-2000-guiding-stars',
-        'preview-pad-runebreaker',
-        'preview-case-crimson-node',
-        'preview-album-1983-carnaby-street',
-        'preview-tee-storetrainer',
-        'preview-album-1978-voyages-on-the-seto-inland-sea',
-        'preview-pad-story-crossroads',
-        'preview-album-1996-a-symphony-of-snow'
+        'tee-the-stardust-engine',
+        'album-2002-crimson-node',
+        'pad-silver-gauntlet-of-aethel',
+        'pad-cedar-run',
+        'album-2000-guiding-stars',
+        'pad-runebreaker',
+        'mug-ocean-view-archives',
+        'album-1983-carnaby-street',
+        'sticker-storetrainer',
+        'album-1978-voyages-on-the-seto-inland-sea',
+        'mug-story-crossroads',
+        'album-1996-a-symphony-of-snow'
       ],
       function () {
         return true;
@@ -1499,41 +1728,34 @@
       return p.productType === 'bundles';
     });
 
-    // Shelf 4: Studio Desk Setup & iPhone Shells
+    // Shelf 4: Panoramic Desk Mats & Glossy Studio Mugs
     const deskTechItems = pickProductsByIds(
       [
-        'preview-pad-silver-gauntlet-of-aethel',
-        'preview-case-the-stardust-engine',
-        'preview-pad-cedar-run',
-        'preview-case-project-knox',
-        'preview-pad-mana-canvas',
-        'preview-case-runebreaker',
-        'preview-pad-firelight',
-        'preview-case-ocean-view-archives',
-        'preview-pad-storetrainer',
-        'preview-case-fractured-prisms'
+        'pad-silver-gauntlet-of-aethel',
+        'mug-story-crossroads',
+        'pad-cedar-run',
+        'mug-ocean-view-archives',
+        'pad-mana-canvas',
+        'mug-the-arctic-symphony-project',
+        'pad-runebreaker',
+        'pad-the-stardust-engine'
       ],
       function (p) {
-        return p.productType === 'mousepads' || p.productType === 'phone-cases';
+        return (
+          p.productType === 'mousepads' ||
+          p.productType === 'mugs' ||
+          p.productType === 'phone-cases'
+        );
       },
       10
     );
 
-    // Shelf 5: Under $10 Stickers & Digital Editions
+    // Shelf 5: Under $10 Contour Die-Cut Vinyl Stickers
     const under10Items = pickProductsByIds(
       [
-        'preview-sticker-cedar-run',
-        'preview-album-2011-starfield-calibration',
-        'preview-sticker-the-stardust-engine',
-        'preview-album-2002-crimson-node',
-        'preview-sticker-silver-gauntlet-of-aethel',
-        'preview-album-1983-carnaby-street',
-        'preview-sticker-runebreaker',
-        'preview-album-1997-hard-reset',
-        'preview-sticker-project-knox',
-        'preview-album-1992-runebreaker-ost',
-        'preview-sticker-crimson-node',
-        'preview-sticker-story-crossroads'
+        'sticker-firelight',
+        'sticker-the-hoshizora-ensemble',
+        'sticker-storetrainer'
       ],
       function (p) {
         return Number(p.minPrice || 0) < 10;
@@ -2213,22 +2435,68 @@
     listEl.innerHTML = rowsHtml.join('');
 
     const hasLiveCheckout = liveItems.length > 0 && state.liveCart && state.liveCart.id;
+    let activeBundlePromo = null;
+    if (hasLiveCheckout) {
+      const bagVariantSet = {};
+      liveItems.forEach(function (it) {
+        if (it.variant && it.variant.id && Number(it.quantity || 0) > 0) {
+          bagVariantSet[it.variant.id] = true;
+        }
+      });
+      const pool = getActivePool();
+      for (let i = 0; i < pool.length; i++) {
+        const cand = pool[i];
+        if (
+          cand.productType === 'bundles' &&
+          cand.bundlePromoCode &&
+          Array.isArray(cand.bundleVariantIds) &&
+          cand.bundleVariantIds.length > 0 &&
+          cand.bundleVariantIds.every(function (vid) {
+            return Boolean(bagVariantSet[vid]);
+          })
+        ) {
+          if (
+            !activeBundlePromo ||
+            Number(cand.bundleDiscountUsd || 0) > Number(activeBundlePromo.bundleDiscountUsd || 0)
+          ) {
+            activeBundlePromo = cand;
+          }
+        }
+      }
+    }
+
+    const promoDiscount = activeBundlePromo ? Number(activeBundlePromo.bundleDiscountUsd || 0) : 0;
+    const displaySubtotal = Math.max(0, subtotal - promoDiscount);
+
     const checkoutUrl = hasLiveCheckout
       ? 'https://' +
         (cfg.checkoutDomain || 'raggiesoft-shop.fourthwall.com') +
         '/checkout/?cartCurrency=' +
         encodeURIComponent(currency) +
         '&cartId=' +
-        encodeURIComponent(state.liveCart.id)
+        encodeURIComponent(state.liveCart.id) +
+        (activeBundlePromo
+          ? '&promo=' + encodeURIComponent(activeBundlePromo.bundlePromoCode)
+          : '')
       : '';
 
     footerEl.innerHTML =
+      (activeBundlePromo
+        ? '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;padding:0.45rem 0.6rem;border-radius:0.5rem;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);font-size:0.8rem;">' +
+          '<span style="font-weight:700;color:#6ee7b7;">Bundle Promo (<code>' +
+          esc(activeBundlePromo.bundlePromoCode) +
+          '</code>)</span>' +
+          '<span style="font-weight:800;color:#6ee7b7;">&minus;' +
+          esc(formatMoney(promoDiscount, currency)) +
+          '</span>' +
+          '</div>'
+        : '') +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">' +
       '<span style="font-weight:700;">' +
       esc(t('bagSubtotal')) +
       '</span>' +
       '<span style="font-size:1.15rem;font-weight:800;color:var(--brand-emerald);">' +
-      esc(formatMoney(subtotal, currency)) +
+      esc(formatMoney(displaySubtotal, currency)) +
       '</span>' +
       '</div>' +
       (hasLiveCheckout
@@ -2509,6 +2777,8 @@
         if (prod) {
           if (prod.isSampleBlueprint) {
             addPreviewItemToBag(prod, prod.variants && prod.variants[0] ? prod.variants[0].id : '');
+          } else if (Array.isArray(prod.bundleVariantIds) && prod.bundleVariantIds.length > 0) {
+            addLiveVariantsBatchToBag(prod.bundleVariantIds);
           } else if (prod.variants && prod.variants[0]) {
             addLiveVariantToBag(prod.variants[0].id, 1);
           }
@@ -2523,6 +2793,8 @@
         closeProductDetail();
         if (prod.isSampleBlueprint) {
           addPreviewItemToBag(prod, vid);
+        } else if (Array.isArray(prod.bundleVariantIds) && prod.bundleVariantIds.length > 0) {
+          addLiveVariantsBatchToBag(prod.bundleVariantIds);
         } else {
           addLiveVariantToBag(vid, 1);
         }
@@ -2607,7 +2879,9 @@
     renderAll();
     if (state.isPreviewUnlocked) {
       loadExistingLiveCart();
-      refreshLiveFourthwallCatalog();
+      if (!cfg.initialProducts || cfg.initialProducts.length === 0) {
+        refreshLiveFourthwallCatalog();
+      }
     }
   });
 })();

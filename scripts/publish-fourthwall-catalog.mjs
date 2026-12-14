@@ -712,19 +712,59 @@ async function publishOnePodItem({ item, existingByName, state, user, pw }) {
   };
 
   console.log(`   👕 Creating Fourthwall POD product: ${item.requestBody.name}...`);
-  const res = await callFourthwallApi({
-    method: 'POST',
-    endpoint: '/products',
-    user,
-    pw,
-    bucket: 'heavy',
-    timeoutSec: 120,
-    body: payload
-  });
+  let res = null;
+  for (let podTry = 1; podTry <= 3; podTry += 1) {
+    res = await callFourthwallApi({
+      method: 'POST',
+      endpoint: '/products',
+      user,
+      pw,
+      bucket: 'heavy',
+      timeoutSec: 120,
+      body: payload
+    });
 
-  if (res.status < 200 || res.status >= 300 || !res.data?.productId) {
+    if (res.status >= 200 && res.status < 300 && res.data?.productId) {
+      break;
+    }
+
+    // Fourthwall's sync design pipeline occasionally returns HTTP 500 after 57s
+    // while `CREATING_OFFER` finishes asynchronously 2–10s later. Always check
+    // `GET /products` before retrying so we never create a duplicate offer!
+    if (res.status >= 500 && podTry < 3) {
+      console.warn(
+        `   ⏳ POD pipeline returned HTTP ${res.status} on attempt ${podTry} for ${item.requestBody.name} — waiting 18s and checking if offer completed asynchronously...`
+      );
+      await sleep(18000);
+      const checkList = await callFourthwallApi({
+        method: 'GET',
+        endpoint: '/products?page=0&size=100',
+        user,
+        pw
+      });
+      const foundAsync = (checkList.data?.results || []).find(
+        (p) => p?.access?.type !== 'ARCHIVED' && String(p.name || '') === item.requestBody.name
+      );
+      if (foundAsync?.id) {
+        state.podProducts[item.key] = {
+          productId: foundAsync.id,
+          name: item.requestBody.name,
+          boutique: item.boutique,
+          kind: item.kind
+        };
+        saveCheckpointState(state);
+        console.log(`   ♻️  [POD Completed Async] ${item.requestBody.name} -> ${foundAsync.id}`);
+        return foundAsync.id;
+      }
+      console.warn(`   🔁 Offer not found yet — retrying POST /products (attempt ${podTry + 1}/3)...`);
+      continue;
+    }
+    break;
+  }
+
+  if (!res || res.status < 200 || res.status >= 300 || !res.data?.productId) {
     throw new Error(
-      `POST /products (POD) failed (HTTP ${res.status}) for ${item.requestBody.name}: ${res.rawBody}`
+      `POST /products (POD) failed (HTTP ${res?.status}) for ${item.requestBody.name}: ${res?.rawBody}`
     );
   }
 
