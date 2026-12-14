@@ -26,6 +26,7 @@
 const CDN_ORIGIN = 'https://assets.raggiesoft.com';
 const LOGO_BASE = `${CDN_ORIGIN}/raggiesoft-store/images/boutique-logos`;
 const MOCKUP_BASE = `${CDN_ORIGIN}/raggiesoft-store/images/preview-mockups`;
+const BUNDLE_IMG_BASE = `${CDN_ORIGIN}/raggiesoft-store/images/bundles`;
 
 export const BOUTIQUES = [
   /* ------------------------------------------------------------------------
@@ -239,7 +240,7 @@ export const BOUTIQUES = [
     tagline: 'Official RaggieSoft Ecosystem Apparel & Desk Gear',
     summary:
       'Official flagship gear celebrating the RaggieSoft creative and desktop ecosystem—Comfort Colors crew tees, stitched studio desk mats, clear hardware shells, and die-cut emblems.',
-    logoUrl: `${LOGO_BASE}/raggiesoft.png`,
+    logoUrl: `${CDN_ORIGIN}/raggiesoft-store/images/store-home-icon.png`,
     heroUrl: `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-home.jpg`,
     sisterUrl: 'https://raggiesoft.com'
   }
@@ -364,7 +365,7 @@ function buildEraBundles(completeAlbumSlugs) {
       stdPrice: 25,
       stdCompareAt: 40,
       savingsPct: 38,
-      image: `${CDN_ORIGIN}/engine-room-records/artists/the-stardust-engine/1997-hard-reset/album-art.jpg`,
+      image: `${BUNDLE_IMG_BASE}/the-freedom-era-collection.jpg`,
       lead: 'The sound of absolute independence. After voiding their oppressive contract with Apex Records, The Stardust Engine retreated to a concrete warehouse studio and forged their five-album independent renaissance (58 tracks total).',
       subsidy:
         'In 1997, a coalition of major labels filed an antitrust injunction against Engine Room Records over Hard Reset’s low fan-first pricing—and failed. Acting as manager, Holly O’Connell subsidized manufacturing through family Treasury Bond yields. We honor that Kitchen Table Consensus directly here.',
@@ -387,7 +388,7 @@ function buildEraBundles(completeAlbumSlugs) {
       stdPrice: 18,
       stdCompareAt: 24,
       savingsPct: 28,
-      image: `${CDN_ORIGIN}/engine-room-records/artists/the-stardust-engine/1987-electric-color/album-art.jpg`,
+      image: `${BUNDLE_IMG_BASE}/the-apex-cold-war-collection.jpg`,
       lead: 'The complete corporate years (1987–1990). Collects the studio-mandated synth-pop hits of Electric Color and Neon Hearts alongside the fiery 1990 Live in Chicago vault recording (32 tracks total).',
       subsidy:
         'Reclaimed masters priced directly for Forger Nation without major-label markup.',
@@ -408,7 +409,7 @@ function buildEraBundles(completeAlbumSlugs) {
       stdPrice: 13,
       stdCompareAt: 16,
       savingsPct: 20,
-      image: `${CDN_ORIGIN}/engine-room-records/artists/the-paper-wall/2001-static-and-silence-book-1/album-art.jpg`,
+      image: `${BUNDLE_IMG_BASE}/static-and-silence-complete-opera-bundle.jpg`,
       lead: 'Both acts of The Paper Wall’s cross-country 2001 theatrical rock opera (Book 1: The Long Road West & Book 2: Sanctuary in the Sky) in one unified collector archive.',
       subsidy: 'Complete multi-act narrative booklet and 4K cover sleeves included.',
       albums: [
@@ -427,7 +428,7 @@ function buildEraBundles(completeAlbumSlugs) {
       stdPrice: 13,
       stdCompareAt: 16,
       savingsPct: 20,
-      image: `${CDN_ORIGIN}/engine-room-records/artists/the-paper-wall/2003-eleventh-child-book-1/album-art.jpg`,
+      image: `${BUNDLE_IMG_BASE}/eleventh-child-complete-opera-bundle.jpg`,
       lead: 'Both volumes of The Paper Wall’s 2003 resilience rock opera (Book 1: System.Crash & Book 2: System.Restore) paired with complete digital librettos.',
       subsidy: 'Complete multi-act narrative booklet and 4K cover sleeves included.',
       albums: [

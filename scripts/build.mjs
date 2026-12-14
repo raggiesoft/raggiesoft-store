@@ -61,8 +61,22 @@ const INDEXNOW_KEY = '726167676965736f6674696e6465786e';
 const NETWORK_ASSET_VERSION = '20261213d';
 const GA_MEASUREMENT_ID = 'G-P9RG9JVYB6';
 
-const OG_HOME_IMAGE = `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-home.jpg`;
-const OG_SUPPORT_IMAGE = `${CDN_ORIGIN}/raggiesoft-store/images/og/og-store-support.jpg`;
+const OG_HOME_REL = 'raggiesoft-store/images/og/og-store-home.jpg';
+const OG_SUPPORT_REL = 'raggiesoft-store/images/og/og-store-support.jpg';
+const STORE_HOME_ICON_REL = 'raggiesoft-store/images/store-home-icon.png';
+const STORE_LOGO_512_REL = 'raggiesoft-store/images/store-home-logo-512.png';
+
+const OG_LOCALE_MAP = {
+  'en-us': 'en_US',
+  'en-gb': 'en_GB',
+  'en-ca': 'en_CA',
+  'fr-ca': 'fr_CA',
+  fr: 'fr_FR',
+  de: 'de_DE',
+  cs: 'cs_CZ',
+  la: 'la_VA',
+  'x-valdauran': 'en_US'
+};
 
 // Automatic zero-sparkle, consumer-friendly language, & zero-secret guardrails
 const BANNED_SPARKLE_REGEX =
@@ -104,6 +118,21 @@ function clampMeta(raw, maxLen) {
  */
 function shortHash(content) {
   return crypto.createHash('sha256').update(content).digest('hex').slice(0, 8);
+}
+
+/**
+ * Resolves a CDN URL in `raggiesoft-assets/<relPath>` with an 8-character SHA-256
+ * `?v=<hash>` content cache-buster so social platforms (iMessage, Discord, Slack,
+ * X, Facebook) immediately refresh updated OpenGraph cards and logos!
+ */
+function cdnAssetUrlWithHash(relPath) {
+  const cleanRel = String(relPath || '').replace(/^\/+/, '');
+  const diskPath = path.join(assetsRepoRoot, cleanRel);
+  if (fs.existsSync(diskPath)) {
+    const buf = fs.readFileSync(diskPath);
+    return `${CDN_ORIGIN}/${cleanRel}?v=${shortHash(buf)}`;
+  }
+  return `${CDN_ORIGIN}/${cleanRel}?v=${NETWORK_ASSET_VERSION}`;
 }
 
 /**
@@ -202,7 +231,11 @@ function renderDocumentShell({
   description,
   canonicalPath,
   hreflangSuffix = null,
-  ogImage = OG_HOME_IMAGE,
+  ogType = 'website',
+  ogImage,
+  ogImageAlt,
+  storeHomeIconUrl,
+  storeLogoUrl,
   robots = 'index, follow',
   currentNav = 'home',
   bodyHtml,
@@ -214,6 +247,15 @@ function renderDocumentShell({
   const loc = STORE_LOCALES[localeCode] || STORE_LOCALES['en-us'];
   const safeTitle = clampMeta(title, 60);
   const safeDesc = clampMeta(description, 155);
+  const safeOgAlt = clampMeta(
+    ogImageAlt || `${safeTitle} — Official RaggieSoft & Engine Room Records Storefront`,
+    140
+  );
+  const ogLocale = OG_LOCALE_MAP[localeCode] || 'en_US';
+  const resolvedOgImage = ogImage || cdnAssetUrlWithHash(OG_HOME_REL);
+  const resolvedIconUrl = storeHomeIconUrl || cdnAssetUrlWithHash(STORE_HOME_ICON_REL);
+  const resolvedLogoUrl = storeLogoUrl || cdnAssetUrlWithHash(STORE_LOGO_512_REL);
+  const ogMimeType = /\.png(?:\?|$)/i.test(resolvedOgImage) ? 'image/png' : 'image/jpeg';
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath === '/' ? '' : canonicalPath}`;
   const homeHref = localeCode === 'en-us' ? '/' : `/${localeCode}`;
   const supportHref = localeCode === 'en-us' ? '/support' : `/${localeCode}/support`;
@@ -224,11 +266,14 @@ function renderDocumentShell({
     '@type': 'Store',
     name: loc.brandTitle || 'RaggieSoft Official Storefront',
     url: canonicalUrl,
+    logo: resolvedLogoUrl,
+    image: resolvedOgImage,
     inLanguage: loc.htmlLang || localeCode,
     description: safeDesc,
     brand: {
       '@type': 'Brand',
-      name: 'RaggieSoft & Engine Room Records'
+      name: 'RaggieSoft & Engine Room Records',
+      logo: resolvedLogoUrl
     }
   });
 
@@ -256,21 +301,28 @@ function renderDocumentShell({
   <meta name="robots" content="${escapeHtml(robots)}" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />${hreflangBlock}
 
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="${escapeHtml(ogType)}" />
   <meta property="og:site_name" content="RaggieSoft Storefront" />
+  <meta property="og:locale" content="${escapeHtml(ogLocale)}" />
   <meta property="og:title" content="${escapeHtml(safeTitle)}" />
   <meta property="og:description" content="${escapeHtml(safeDesc)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
-  <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta property="og:logo" content="${escapeHtml(resolvedLogoUrl)}" />
+  <meta property="og:image" content="${escapeHtml(resolvedOgImage)}" />
+  <meta property="og:image:secure_url" content="${escapeHtml(resolvedOgImage)}" />
+  <meta property="og:image:type" content="${escapeHtml(ogMimeType)}" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${escapeHtml(safeOgAlt)}" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(safeTitle)}" />
   <meta name="twitter:description" content="${escapeHtml(safeDesc)}" />
-  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
+  <meta name="twitter:image" content="${escapeHtml(resolvedOgImage)}" />
+  <meta name="twitter:image:alt" content="${escapeHtml(safeOgAlt)}" />
 
-  <link rel="icon" type="image/png" href="${CDN_ORIGIN}/common/images/favicon.png" />
+  <link rel="icon" type="image/png" href="${escapeHtml(resolvedLogoUrl)}" />
+  <link rel="apple-touch-icon" href="${escapeHtml(resolvedLogoUrl)}" />
   <link rel="stylesheet" href="${CDN_ORIGIN}/common/css/raggiesoft-network.css?v=${NETWORK_ASSET_VERSION}" />
   <link rel="stylesheet" href="${escapeHtml(cssHref)}" />
 
@@ -335,7 +387,7 @@ function renderDocumentShell({
     <div class="header-inner">
       <div class="brand-group">
         <a href="${escapeHtml(homeHref)}" class="brand-link" data-reset-all>
-          <span id="site-brand-badge" class="brand-badge" aria-hidden="true">RS</span>
+          <img id="site-brand-badge" class="brand-home-icon-img" src="${escapeHtml(resolvedIconUrl)}" alt="" width="34" height="34" aria-hidden="true" />
           <img id="site-brand-logo-img" class="brand-logo-img" src="" alt="" width="96" height="36" hidden />
           <span class="brand-text-stack">
             <span id="site-brand-title" class="brand-title-main">${escapeHtml(loc.brandTitle)}</span>
@@ -590,8 +642,14 @@ function buildSite() {
   const t0 = Date.now();
 
   // 1. Ensure deterministic OpenGraph cards & Boutique/POD mockups exist in `raggiesoft-assets`
-  const ogHomeDiskPath = path.join(assetsRepoRoot, 'raggiesoft-store/images/og/og-store-home.jpg');
-  if (fs.existsSync(ogScriptPath) && (!fs.existsSync(ogHomeDiskPath) || process.argv.includes('--regen-assets'))) {
+  const ogSampleDiskPath = path.join(
+    assetsRepoRoot,
+    'raggiesoft-store/images/og/og-boutique-raggiesoft.jpg'
+  );
+  if (
+    fs.existsSync(ogScriptPath) &&
+    (!fs.existsSync(ogSampleDiskPath) || process.argv.includes('--regen-assets'))
+  ) {
     spawnSync('python3', [ogScriptPath], { stdio: 'inherit' });
   }
   const sampleLogoDiskPath = path.join(
@@ -680,6 +738,10 @@ function buildSite() {
   const dataJsHref = `/assets/${dataJsFile}`;
   const appJsHref = `/assets/${appJsFile}`;
   const checkoutDomain = snapshot.checkoutDomain || 'raggiesoft-shop.fourthwall.com';
+  const ogHomeUrl = cdnAssetUrlWithHash(OG_HOME_REL);
+  const ogSupportUrl = cdnAssetUrlWithHash(OG_SUPPORT_REL);
+  const storeHomeIconUrl = cdnAssetUrlWithHash(STORE_HOME_ICON_REL);
+  const storeLogoUrl = cdnAssetUrlWithHash(STORE_LOGO_512_REL);
 
   // 5. Render Home & Support across all 9 RaggieSoft Network Locales
   const sitemapRoutes = [];
@@ -707,7 +769,10 @@ function buildSite() {
         description: loc.comingSoonLead,
         canonicalPath: homeRoute,
         hreflangSuffix: '/',
-        ogImage: OG_HOME_IMAGE,
+        ogImage: ogHomeUrl,
+        ogImageAlt: `${loc.brandTitle} — Official Merchandise & Lossless Studio Master Storefront`,
+        storeHomeIconUrl,
+        storeLogoUrl,
         currentNav: 'home',
         bodyHtml: renderHomeBody(loc, supportRoute),
         cssHref,
@@ -726,7 +791,10 @@ function buildSite() {
         description: loc.supportLead,
         canonicalPath: supportRoute,
         hreflangSuffix: '/support',
-        ogImage: OG_SUPPORT_IMAGE,
+        ogImage: ogSupportUrl,
+        ogImageAlt: `${loc.navSupport} — ${loc.brandTitle} Customer Care & Policies`,
+        storeHomeIconUrl,
+        storeLogoUrl,
         currentNav: 'support',
         bodyHtml: renderSupportBody(checkoutDomain, loc, homeRoute),
         cssHref,
@@ -743,6 +811,9 @@ function buildSite() {
     const bDir = path.join(distRoot, 'boutique', boutique.slug);
     fs.mkdirSync(bDir, { recursive: true });
     const bRoute = `/boutique/${boutique.slug}`;
+    const bOgUrl = cdnAssetUrlWithHash(
+      `raggiesoft-store/images/og/og-boutique-${boutique.slug}.jpg`
+    );
     if (snapshot.publicLive) sitemapRoutes.push(bRoute);
 
     fs.writeFileSync(
@@ -752,7 +823,10 @@ function buildSite() {
         title: `${boutique.name} • Official Store | RaggieSoft`,
         description: boutique.summary,
         canonicalPath: bRoute,
-        ogImage: boutique.heroUrl || OG_HOME_IMAGE,
+        ogImage: bOgUrl,
+        ogImageAlt: `${boutique.name} • Official Storefront — ${boutique.tagline}`,
+        storeHomeIconUrl,
+        storeLogoUrl,
         robots: snapshot.publicLive ? 'index, follow' : 'noindex, follow',
         currentNav: 'home',
         bodyHtml: renderHomeBody(STORE_LOCALES['en-us'], '/support'),
@@ -783,7 +857,11 @@ function buildSite() {
         title: `${prod.name} | RaggieSoft Store`,
         description: `Official Engine Room Records & RaggieSoft release: ${prod.name}, fulfilled securely via Fourthwall.`,
         canonicalPath: routePath,
-        ogImage: prod.primaryImage || OG_HOME_IMAGE,
+        ogType: 'product',
+        ogImage: prod.primaryImage || ogHomeUrl,
+        ogImageAlt: `${prod.name} — Official RaggieSoft Storefront Release`,
+        storeHomeIconUrl,
+        storeLogoUrl,
         robots: snapshot.publicLive ? 'index, follow' : 'noindex, nofollow',
         currentNav: 'home',
         bodyHtml: renderProductPageBody(prod),
@@ -804,6 +882,10 @@ function buildSite() {
       title: 'Page Not Found | RaggieSoft Storefront',
       description: 'The requested RaggieSoft Storefront page could not be found.',
       canonicalPath: '/404',
+      ogImage: ogHomeUrl,
+      ogImageAlt: 'RaggieSoft Official Storefront',
+      storeHomeIconUrl,
+      storeLogoUrl,
       robots: 'noindex, follow',
       currentNav: '',
       bodyHtml: render404Body(),
@@ -854,9 +936,121 @@ function buildSite() {
   );
   fs.writeFileSync(path.join(distRoot, `${INDEXNOW_KEY}.txt`), `${INDEXNOW_KEY}\n`, 'utf-8');
 
+  // 10. Automated Build-Time OpenGraph, Twitter Card & SEO Audit across ALL HTML pages
+  const auditedHtmlCount = validateAllRenderedPages(distRoot);
+
   console.log(
-    `✅ [store.raggiesoft.com] Built ${SUPPORTED_LOCALE_CODES.length} locales, ${BOUTIQUES.length} branded boutiques, and ${showcaseCatalog.length} preview showcase items (${(snapshot.products || []).length} live Fourthwall items) into dist/ in ${Date.now() - t0}ms.`
+    `✅ [store.raggiesoft.com] Built & OG-verified ${auditedHtmlCount} HTML pages (${SUPPORTED_LOCALE_CODES.length} locales, ${BOUTIQUES.length} branded boutiques, ${showcaseCatalog.length} complete showcase items) in ${Date.now() - t0}ms.`
   );
+}
+
+/**
+ * Audits every generated `.html` file in `dist/` to guarantee 100% presence and
+ * validity of all 18 OpenGraph & Twitter Card tags, canonical parity, length
+ * limits (`<= 60` char title, `<= 155` char description), `?v=<hash>` cache-busters,
+ * and Schema.org JSON-LD. Throws immediately (`exit 1`) on any violation!
+ */
+function validateAllRenderedPages(rootDir) {
+  const htmlFiles = [];
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.html')) htmlFiles.push(full);
+    }
+  }
+  walk(rootDir);
+
+  const requiredOgProps = [
+    'og:type',
+    'og:site_name',
+    'og:locale',
+    'og:title',
+    'og:description',
+    'og:url',
+    'og:logo',
+    'og:image',
+    'og:image:secure_url',
+    'og:image:type',
+    'og:image:width',
+    'og:image:height',
+    'og:image:alt'
+  ];
+  const requiredTwitterNames = [
+    'twitter:card',
+    'twitter:title',
+    'twitter:description',
+    'twitter:image',
+    'twitter:image:alt'
+  ];
+
+  const decodeBasic = (s) =>
+    String(s || '')
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>');
+
+  const errors = [];
+
+  for (const file of htmlFiles) {
+    const rel = path.relative(rootDir, file);
+    const html = fs.readFileSync(file, 'utf-8');
+    const titleM = html.match(/<title>([^<]+)<\/title>/i);
+    const canonM = html.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i);
+    if (!titleM) errors.push(`[${rel}] Missing <title>`);
+    else if (decodeBasic(titleM[1]).length > 60) {
+      errors.push(`[${rel}] <title> exceeds 60 chars (${decodeBasic(titleM[1]).length})`);
+    }
+    if (!canonM) errors.push(`[${rel}] Missing <link rel="canonical">`);
+
+    const props = {};
+    const names = {};
+    for (const m of html.matchAll(/<meta\s+(?:property|name)="([^"]+)"\s+content="([^"]*)"/gi)) {
+      const tag = m[0];
+      const key = m[1].toLowerCase();
+      const val = decodeBasic(m[2]);
+      if (/property=/i.test(tag)) props[key] = val;
+      else names[key] = val;
+    }
+
+    for (const p of requiredOgProps) {
+      if (!props[p]) errors.push(`[${rel}] Missing or empty <meta property="${p}">`);
+    }
+    for (const n of requiredTwitterNames) {
+      if (!names[n]) errors.push(`[${rel}] Missing or empty <meta name="${n}">`);
+    }
+
+    if (canonM && props['og:url'] && decodeBasic(canonM[1]) !== props['og:url']) {
+      errors.push(`[${rel}] canonical (${canonM[1]}) !== og:url (${props['og:url']})`);
+    }
+    if (props['og:description'] && props['og:description'].length > 155) {
+      errors.push(`[${rel}] og:description exceeds 155 chars`);
+    }
+    if (props['og:image'] !== props['og:image:secure_url'] || props['og:image'] !== names['twitter:image']) {
+      errors.push(`[${rel}] og:image / og:image:secure_url / twitter:image mismatch`);
+    }
+    if (props['og:image'] && !/^https:\/\/assets\.raggiesoft\.com\/.+\?v=[0-9a-f]{8}$/i.test(props['og:image'])) {
+      errors.push(`[${rel}] og:image missing ?v=<8-hex> cache-buster: ${props['og:image']}`);
+    }
+
+    const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i);
+    if (!ldMatch) {
+      errors.push(`[${rel}] Missing Schema.org JSON-LD`);
+    } else {
+      try {
+        JSON.parse(ldMatch[1]);
+      } catch (err) {
+        errors.push(`[${rel}] Invalid JSON-LD: ${err.message}`);
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`OpenGraph / SEO Validation Failed:\n  - ${errors.join('\n  - ')}`);
+  }
+  return htmlFiles.length;
 }
 
 function startLocalServer(port = 4188) {
