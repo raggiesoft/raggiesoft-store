@@ -2,23 +2,11 @@
  * @license MIT
  * ============================================================================
  * READ-ALONG TEACHING OVERVIEW: subdomains/store/src/data/i18n-locales.mjs
- * Property: https://store.raggiesoft.com (9-Language Retail Storefront)
+ * Property: https://store.raggiesoft.com (`en-US` Retail Storefront Copy)
  * ============================================================================
  * WHAT THIS FILE IS:
- *   The complete 9-language user-interface & retail merchandising dictionary
- *   for `store.raggiesoft.com`, synchronized 1:1 with the RaggieSoft Network
- *   Bar language flag selector (`rs_valdaura_locale` cookie + `rs:locale-change`).
- *
- * SUPPORTED NETWORK LOCALES (ALL 9):
- *   1. `en-us`       — English (United States) [Default root `/`]
- *   2. `x-valdauran` — Valdauràn (Canonical 6-rule Alpine Romance orthography)
- *   3. `fr-ca`       — Français (Canada)
- *   4. `en-gb`       — English (United Kingdom)
- *   5. `en-ca`       — English (Canada)
- *   6. `de`          — Deutsch
- *   7. `fr`          — Français (Europe)
- *   8. `cs`          — Čeština
- *   9. `la`          — Latina (Romana)
+ *   The canonical `en-US` user-interface & retail merchandising copy table for
+ *   `store.raggiesoft.com`.
  * ============================================================================
  */
 
