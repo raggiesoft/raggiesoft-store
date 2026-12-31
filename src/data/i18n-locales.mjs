@@ -23,7 +23,7 @@ const EN_US = {
   navBoutiques: 'Brand Stores',
   navCollections: 'Categories',
   navSupport: 'Order Support & FAQ',
-  navListeningRoom: 'Stream Free in The Listening Room ↗',
+  navListeningRoom: 'Stream Free in RaggieSoft Engine Room ↗',
   bagLabel: 'Bag',
 
   // Retail Omnibox Search & Quick Department Sub-Bar
@@ -39,7 +39,7 @@ const EN_US = {
   comingSoonEyebrow: 'RaggieSoft & Engine Room Records • Official Storefront',
   comingSoonTitle: 'A Brand-New Multi-Boutique Storefront Is Coming Soon',
   comingSoonLead:
-    'We are building dedicated official stores for every Engine Room Records band, Ocean View Archives saga, Story Crossroads world, and RaggieSoft game—stocked with lossless studio master (.wav) vaults, digital archives, shirts, desk mousepads, phone cases, and stickers. While the shelves are prepared, every album streams 100% free in High Quality inside The Listening Room.',
+    'We are building dedicated official stores for every Engine Room Records band, Ocean View Archives saga, Story Crossroads world, and RaggieSoft game—stocked with lossless studio master (.wav) vaults, digital archives, shirts, desk mousepads, phone cases, and stickers. While the shelves are prepared, every album streams 100% free in High Quality inside RaggieSoft Engine Room.',
   ctaStreamFree: 'Stream All 40 Albums Free in High Quality ↗',
   ctaReadBooks: 'Read Companion Novels in Book Reader ↗',
   ctaOrderHelp: 'Need Help With a Previous Order?',
@@ -130,7 +130,7 @@ const EN_US = {
     'Bit-for-bit lossless FLAC studio masters paired with 4K cover art, timed lyrics, prompts, and booklets.',
   trust4Title: 'Always Free to Stream First',
   trust4Body:
-    'Every playable song streams 100% free in 320 kbps High-Quality MP3 inside The Listening Room.',
+    'Every playable song streams 100% free in 320 kbps High-Quality MP3 inside RaggieSoft Engine Room.',
 
   // Browse / Search / Department Grid Controls
   heroAllEyebrow: 'RaggieSoft & Engine Room Records • Official Catalog',

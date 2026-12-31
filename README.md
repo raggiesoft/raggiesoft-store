@@ -4,7 +4,7 @@ Zero-dependency Node.js ES Module Static Site Generator (SSG) and dynamic Vanill
 
 ## Architecture Highlights
 - **Zero Third-Party `npm` Dependencies:** Compiles pure static HTML, CSS, JS, JSON, and XML Sitemaps into `dist/` using only Node.js built-in modules (`node:fs`, `node:path`, `node:crypto`, `node:http`, `node:child_process`).
-- **Public "Coming Soon" Gate + `?preview=1` Live Storefront Unlock:** Public visitors see a calm, native RaggieSoft **Coming Soon** holding page directing listeners to free `320 kbps` High-Quality streaming in [The Listening Room](https://music.raggiesoft.com), while appending `?preview=1` unlocks the full dynamic Fourthwall catalog, collection filters, product detail drawers, and working Shopping Bag checkout in your browser tab (`sessionStorage`).
+- **Public "Coming Soon" Gate + `?preview=1` Live Storefront Unlock:** Public visitors see a calm, native RaggieSoft **Coming Soon** holding page directing listeners to free `320 kbps` High-Quality streaming in [RaggieSoft Engine Room](https://music.raggiesoft.com), while appending `?preview=1` unlocks the full dynamic Fourthwall catalog, collection filters, product detail drawers, and working Shopping Bag checkout in your browser tab (`sessionStorage`).
 - **Fourthwall Merchant-of-Record Checkout:** All shopping carts and payments are processed via Fourthwall's Storefront API (`storefront-api.fourthwall.com`) and hosted checkout (`checkout.raggiesoft.com` / `raggiesoft-shop.fourthwall.com`), so Michael P. Ragsdale never collects or stores payment card data.
 
 ## Commands

@@ -180,7 +180,7 @@ export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
     `<li><strong>Open Studio Recreation Prompts:</strong> Includes our open CC BY-SA 4.0 studio prompt sheets (<code>suno-prompts/</code>) documenting how each arrangement was crafted.</li>`,
     `<li><strong>4K Gallery Cover Art:</strong> High-resolution digital album cover artwork (<code>album-art.jpg</code>).</li>`,
     containerBullet,
-    `<li><strong>Always Free to Stream in MP3:</strong> Every track also streams free in 320 kbps High-Quality MP3 (plus a free portable MP3 ZIP download) anytime inside <a href="${listeningUrl}">The Listening Room</a>.</li>`,
+    `<li><strong>Always Free to Stream in MP3:</strong> Every track also streams free in 320 kbps High-Quality MP3 (plus a free portable MP3 ZIP download) anytime inside <a href="${listeningUrl}">RaggieSoft Engine Room</a>.</li>`,
     `</ul>`,
     `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
     `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) with narrative, lyrics, and character personas created by Michael P. Ragsdale, co-produced using a commercial Suno studio license and mastered in-house under Engine Room Records.</em></p>`

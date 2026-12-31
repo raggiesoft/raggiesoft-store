@@ -469,7 +469,7 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
       `<li><strong>Studio Master WAV Vault ($15.00):</strong> Uncompressed Broadcast Wave studio master WAV renders stamped with US ISRC headers + booklet + prompts + 4K cover art.</li>`,
       `</ul>`,
       `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
-      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license. (Every track also streams free in 320 kbps High-Quality MP3 anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">The Listening Room</a>.)</em></p>`
+      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license. (Every track also streams free in 320 kbps High-Quality MP3 anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">RaggieSoft Engine Room</a>.)</em></p>`
     ]
       .filter(Boolean)
       .join('\n');
