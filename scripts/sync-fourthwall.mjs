@@ -239,11 +239,14 @@ function classifyFourthwallProduct(raw, completeAlbumsByNormTitle) {
       editionKind = 'standard';
       editionLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art — .zip)';
     }
+    const partMatch = /\(Part\s+(\d+)\s+of\s+(\d+)(?::\s*([^)]+))?\)/i.exec(rawName);
     return {
       isAlbumEdition: true,
       matchedAlbum,
       editionKind,
-      editionLabel
+      editionLabel,
+      partNum: partMatch ? Number.parseInt(partMatch[1], 10) : 1,
+      totalParts: partMatch ? Number.parseInt(partMatch[2], 10) : 1
     };
   }
 
@@ -527,6 +530,8 @@ function main() {
         raw,
         editionKind: cls.editionKind,
         editionLabel: cls.editionLabel,
+        partNum: cls.partNum || 1,
+        totalParts: cls.totalParts || 1,
         collections: productCollectionsMap.get(String(raw.slug || '')) || []
       });
     } else {
@@ -552,35 +557,12 @@ function main() {
     const mergedCollections = new Set([album.artistSlug, 'albums']);
     let bestDescription = '';
 
+    const editionsByKind = new Map();
     for (const ed of editions) {
       for (const c of ed.collections) mergedCollections.add(c);
-      const v0 = Array.isArray(ed.raw.variants) ? ed.raw.variants[0] : null;
-      if (!v0?.id) continue;
-      const priceVal = Number(v0?.unitPrice?.value ?? 12);
-      const curr = String(v0?.unitPrice?.currency || 'USD');
-
-      mergedVariants.push({
-        id: String(v0.id),
-        editionKind: ed.editionKind,
-        productId: String(ed.raw.id),
-        productSlug: String(ed.raw.slug || ''),
-        name: ed.editionLabel,
-        sku: String(v0.sku || ''),
-        available: true,
-        stockType: String(v0?.stock?.type || 'UNLIMITED'),
-        inStock: null,
-        price: priceVal,
-        currency: curr,
-        compareAtPrice: null,
-        attributes: {},
-        images: []
-      });
-
-      if (ed.editionKind === 'flac') {
-        primaryFlacVariantByAlbumSlug.set(albumSlug, String(v0.id));
-      } else if (!primaryFlacVariantByAlbumSlug.has(albumSlug) && ed.editionKind !== 'standard') {
-        primaryFlacVariantByAlbumSlug.set(albumSlug, String(v0.id));
-      }
+      const list = editionsByKind.get(ed.editionKind) || [];
+      list.push(ed);
+      editionsByKind.set(ed.editionKind, list);
 
       if (Array.isArray(ed.raw.images)) {
         for (const im of ed.raw.images) {
@@ -593,11 +575,57 @@ function main() {
           }
         }
       }
+    }
 
-      if (!bestDescription || ed.editionKind === 'flac') {
+    for (const [editionKind, kindList] of editionsByKind.entries()) {
+      kindList.sort((a, b) => (a.partNum || 1) - (b.partNum || 1));
+      const validParts = kindList
+        .map((ed) => {
+          const v0 = Array.isArray(ed.raw.variants) ? ed.raw.variants[0] : null;
+          return v0?.id ? { ed, v0 } : null;
+        })
+        .filter(Boolean);
+      if (validParts.length === 0) continue;
+
+      const lead = validParts[0];
+      const totalPrice = Number(
+        validParts.reduce((s, x) => s + Number(x.v0?.unitPrice?.value ?? 0), 0).toFixed(2)
+      );
+      const curr = String(lead.v0?.unitPrice?.currency || 'USD');
+      const partVariantIds = validParts.map((x) => String(x.v0.id));
+      const isMultiPart = partVariantIds.length > 1;
+      const cleanEditionName = isMultiPart
+        ? lead.ed.editionLabel.replace(/\)$/, `, ${partVariantIds.length}-Part Multi-Disc Set)`)
+        : lead.ed.editionLabel;
+
+      mergedVariants.push({
+        id: partVariantIds[0],
+        ...(isMultiPart ? { partVariantIds, partCount: partVariantIds.length } : {}),
+        editionKind,
+        productId: String(lead.ed.raw.id),
+        productSlug: String(lead.ed.raw.slug || ''),
+        name: cleanEditionName,
+        sku: String(lead.v0.sku || ''),
+        available: true,
+        stockType: String(lead.v0?.stock?.type || 'UNLIMITED'),
+        inStock: null,
+        price: totalPrice,
+        currency: curr,
+        compareAtPrice: null,
+        attributes: {},
+        images: []
+      });
+
+      if (editionKind === 'flac' && !isMultiPart) {
+        primaryFlacVariantByAlbumSlug.set(albumSlug, partVariantIds[0]);
+      } else if (!primaryFlacVariantByAlbumSlug.has(albumSlug) && editionKind !== 'standard' && !isMultiPart) {
+        primaryFlacVariantByAlbumSlug.set(albumSlug, partVariantIds[0]);
+      }
+
+      if (!bestDescription || editionKind === 'flac') {
         bestDescription = sanitizeConsumerDescriptionHtml(
-          buildHarperAlbumDescriptionHtml(album, ed.editionKind || 'flac') ||
-            ed.raw.description ||
+          buildHarperAlbumDescriptionHtml(album, editionKind || 'flac', partVariantIds.length) ||
+            lead.ed.raw.description ||
             ''
         );
       }

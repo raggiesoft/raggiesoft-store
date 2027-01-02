@@ -137,9 +137,10 @@ export function escapeHtml(value) {
  * Builds the canonical 5-part Engine Room Records HTML description for any
  * complete album in `engine-room-records/catalog.json`, accurately describing
  * the exact files packed by `harper.sh` (`harper/05-archiver.sh`) for the
- * requested edition (`'flac'`, `'wav'`, or `'standard'`).
+ * requested edition (`'flac'`, `'alac'`, `'wav'`, or `'standard'`), including
+ * multi-part disc-grouped delivery notes when `partCount > 1`.
  */
-export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
+export function buildHarperAlbumDescriptionHtml(album, edition = 'flac', partCount = 1) {
   const playableTracks = (album.tracks || []).filter((t) => t.isPlayable);
   const trackItems = playableTracks
     .map(
@@ -154,18 +155,26 @@ export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
   const artistSlug = encodeURIComponent(String(album.artistSlug || ''));
   const albumSlug = encodeURIComponent(String(album.slug || ''));
   const listeningUrl = `https://music.raggiesoft.com/${artistSlug}/${albumSlug}`;
+  const multiPartZipNote =
+    partCount > 1
+      ? ` Delivered as ${partCount} standalone disc-grouped <code>.zip</code> downloads on your order page for fast, reliable downloading—every volume opens independently.`
+      : '';
+  const multiPartSolidNote =
+    partCount > 1
+      ? ` Delivered as ${partCount} standalone disc-grouped solid archives on your order page for fast, reliable downloading—every volume opens independently.`
+      : '';
 
   let divisionHeader = 'Engine Room Records: Lossless Audio Division';
   let leadSentence = `Experience <em>${albumTitle}</em> (${yearStr}) by ${artistName} with bit-for-bit lossless studio fidelity. Packed directly by our in-house Harper mastering archiver, this collector vault edition delivers lossless FLAC audio masters alongside complete lyrics, studio notes, and high-resolution artwork.`;
   let payloadHeading = 'THE HARPER LOSSLESS VAULT PAYLOAD (FLAC)';
   let audioBullet = `<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC audio files for all ${playableTracks.length} tracks—preserving 100% of the uncompressed studio master samples with full embedded track metadata, US ISRC codes, and cover art.</li>`;
-  let containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a high-efficiency solid archive to keep downloads fast (opens free with 7-Zip on Windows or Keka and The Unarchiver on Mac).</li>`;
+  let containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a high-efficiency solid archive to keep downloads fast (opens free with 7-Zip on Windows or Keka and The Unarchiver on Mac).${multiPartSolidNote}</li>`;
 
   if (edition === 'alac') {
     leadSentence = `Experience <em>${albumTitle}</em> (${yearStr}) by ${artistName} in native Apple Lossless studio fidelity. Packed directly by our in-house Harper mastering archiver, this collector vault edition delivers bit-for-bit Apple Lossless (.m4a) audio masters alongside complete lyrics, studio notes, and high-resolution artwork.`;
     payloadHeading = 'THE HARPER APPLE LOSSLESS VAULT PAYLOAD (ALAC)';
     audioBullet = `<li><strong>Bit-for-Bit Apple Lossless Masters:</strong> Pure lossless ALAC audio files (<code>.m4a</code>) for all ${playableTracks.length} tracks—ready for instant playback in Apple Music, Finder, iPhone, iPad, Mac, and CarPlay with embedded track metadata, US ISRC codes, and cover art.</li>`;
-    containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a universal standard <code>.zip</code> archive that opens natively on Mac, iPhone, iPad, Windows, and Linux.</li>`;
+    containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a universal standard <code>.zip</code> archive that opens natively on Mac, iPhone, iPad, Windows, and Linux.${multiPartZipNote}</li>`;
   } else if (edition === 'wav') {
     leadSentence = `Experience <em>${albumTitle}</em> (${yearStr}) by ${artistName} exactly as it sounded on the studio monitors. Packed directly by our Harper mastering archiver, this vault edition delivers uncompressed Broadcast Wave studio master files alongside complete lyrics, studio notes, and 4K cover art.`;
     payloadHeading = 'THE HARPER STUDIO MASTER PAYLOAD (UNCOMPRESSED WAV)';
@@ -175,7 +184,7 @@ export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
     leadSentence = `Collect the complete ${yearStr} release <em>${albumTitle}</em> by ${artistName} in universal high-fidelity portable formats. Packed directly by our Harper mastering archiver, this archive includes both LAME V0 MP3 and Ogg Vorbis Q9 OGG editions in one convenient ZIP download.`;
     payloadHeading = 'THE HARPER STANDARD DIGITAL PAYLOAD (MP3 V0 + OGG Q9)';
     audioBullet = `<li><strong>Dual Universal Audio Formats:</strong> Both High-Fidelity LAME V0 MP3 (<code>mp3/</code>) and Ogg Vorbis Q9 OGG (<code>ogg/</code>) encodings for all ${playableTracks.length} tracks.</li>`;
-    containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a universal standard <code>.zip</code> archive that opens natively on every computer, tablet, and phone.</li>`;
+    containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a universal standard <code>.zip</code> archive that opens natively on every computer, tablet, and phone.${multiPartZipNote}</li>`;
   }
 
   return [

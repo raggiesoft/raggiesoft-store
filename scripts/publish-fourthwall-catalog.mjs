@@ -78,6 +78,7 @@ const printArtDir = path.join(developerRoot, 'ai-staging/fourthwall-print-art');
 const stateFilePath = path.join(developerRoot, 'ai-staging/fourthwall-publish-state.json');
 
 const API_BASE = 'https://api.fourthwall.com/open-api/v1.0';
+const FOURTHWALL_MAX_FILE_BYTES = 1_073_741_824; // Fourthwall 1 GiB per-file ceiling
 
 // Rate-limit spacing constants (milliseconds)
 const HEAVY_MIN_INTERVAL_MS = 13600; // <= 4.41 req/min (cap: 5 req/min)
@@ -543,6 +544,103 @@ function discoverCompleteAlbumsWithVaultArchives() {
       throw new Error(`Missing FLAC archive or album-art.jpg for complete album ${artistSlug}/${albumSlug}`);
     }
 
+    const partsDir = path.join(archDir, 'parts');
+    const partsManifestPath = path.join(partsDir, 'manifest.json');
+    let partsManifest = null;
+    if (fs.existsSync(partsManifestPath)) {
+      try {
+        partsManifest = JSON.parse(fs.readFileSync(partsManifestPath, 'utf-8'));
+      } catch {
+        partsManifest = null;
+      }
+    }
+
+    const resolveEditionOffers = (editionKey, singleFileName, contentType, basePrice) => {
+      const fullPath = path.join(archDir, singleFileName);
+      const fullStat = fs.statSync(fullPath);
+      const fullSize = fullStat.size;
+      const fullMtimeMs = Math.trunc(fullStat.mtimeMs);
+
+      if (fullSize < FOURTHWALL_MAX_FILE_BYTES) {
+        return {
+          filePath: fullPath,
+          fileName: singleFileName,
+          sizeBytes: fullSize,
+          offers: [
+            {
+              stateKeySuffix: '',
+              productNameSuffix: '',
+              price: basePrice,
+              filePath: fullPath,
+              fileName: singleFileName,
+              sizeBytes: fullSize,
+              mtimeMs: fullMtimeMs,
+              contentType,
+              partNum: 1,
+              totalParts: 1
+            }
+          ]
+        };
+      }
+
+      // Fourthwall enforces a 1 GiB (`1,073,741,824` byte) ceiling per Offer (`offerId`).
+      // For multi-disc box sets exceeding 1 GiB, publish one Offer per standalone disc-grouped
+      // volume whose prices sum to the exact edition price (`$8.00` / `$12.00` / `$15.00`),
+      // while `store.raggiesoft.com` merges them into ONE single format option that adds all
+      // volume `variantId`s to the buyer's bag in a single click!
+      const mParts = partsManifest?.editions?.[editionKey]?.parts;
+      if (!Array.isArray(mParts) || mParts.length < 2) {
+        throw new Error(
+          `Archive ${singleFileName} (${fullSize} bytes) exceeds Fourthwall 1 GiB per-offer cap and has no <1 GiB disc parts in ${partsDir}. Run harper/split-fourthwall-parts.mjs first.`
+        );
+      }
+
+      const totalCents = Math.round(basePrice * 100);
+      const basePartCents = Math.floor(totalCents / mParts.length);
+      const remainderCents = totalCents - basePartCents * mParts.length;
+
+      const offers = mParts.map((p, idx) => {
+        const pPath = path.join(partsDir, p.fileName);
+        if (!fs.existsSync(pPath)) {
+          throw new Error(`Missing multi-disc part archive on disk: ${pPath}`);
+        }
+        const pStat = fs.statSync(pPath);
+        const pSize = pStat.size;
+        if (pSize >= FOURTHWALL_MAX_FILE_BYTES) {
+          throw new Error(`Part archive ${p.fileName} (${pSize} bytes) exceeds Fourthwall 1 GiB limit!`);
+        }
+        const partNum = Number(p.partNum || idx + 1);
+        const totalParts = Number(p.totalParts || mParts.length);
+        const discLabel =
+          p.firstDisc && p.lastDisc
+            ? p.firstDisc === p.lastDisc
+              ? `Disc ${p.firstDisc}`
+              : `Discs ${p.firstDisc}–${p.lastDisc}`
+            : `Volume ${partNum}`;
+        const partPrice = (basePartCents + (idx < remainderCents ? 1 : 0)) / 100;
+
+        return {
+          stateKeySuffix: `:part-${partNum}-of-${totalParts}`,
+          productNameSuffix: ` (Part ${partNum} of ${totalParts}: ${discLabel})`,
+          price: Number(partPrice.toFixed(2)),
+          filePath: pPath,
+          fileName: p.fileName,
+          sizeBytes: pSize,
+          mtimeMs: Math.trunc(pStat.mtimeMs),
+          contentType,
+          partNum,
+          totalParts
+        };
+      });
+
+      return {
+        filePath: fullPath,
+        fileName: singleFileName,
+        sizeBytes: fullSize,
+        offers
+      };
+    };
+
     complete.push({
       album,
       artistSlug,
@@ -554,9 +652,7 @@ function discoverCompleteAlbumsWithVaultArchives() {
           price: 12.0,
           titleSuffix: 'Lossless FLAC Master Vault',
           contentType: 'application/x-7z-compressed',
-          filePath: path.join(archDir, flacFile),
-          fileName: flacFile,
-          sizeBytes: fs.statSync(path.join(archDir, flacFile)).size
+          ...resolveEditionOffers('flac', flacFile, 'application/x-7z-compressed', 12.0)
         },
         ...(alacFile
           ? {
@@ -565,9 +661,7 @@ function discoverCompleteAlbumsWithVaultArchives() {
                 price: 12.0,
                 titleSuffix: 'Apple Lossless Master Vault (ALAC)',
                 contentType: 'application/zip',
-                filePath: path.join(archDir, alacFile),
-                fileName: alacFile,
-                sizeBytes: fs.statSync(path.join(archDir, alacFile)).size
+                ...resolveEditionOffers('alac', alacFile, 'application/zip', 12.0)
               }
             }
           : {}),
@@ -578,9 +672,7 @@ function discoverCompleteAlbumsWithVaultArchives() {
                 price: 8.0,
                 titleSuffix: 'Standard Digital Archive (MP3 & OGG)',
                 contentType: 'application/zip',
-                filePath: path.join(archDir, stdFile),
-                fileName: stdFile,
-                sizeBytes: fs.statSync(path.join(archDir, stdFile)).size
+                ...resolveEditionOffers('standard', stdFile, 'application/zip', 8.0)
               }
             }
           : {}),
@@ -591,9 +683,7 @@ function discoverCompleteAlbumsWithVaultArchives() {
                 price: 15.0,
                 titleSuffix: 'Studio Master Archive (.wav)',
                 contentType: 'application/x-7z-compressed',
-                filePath: path.join(archDir, wavFile),
-                fileName: wavFile,
-                sizeBytes: fs.statSync(path.join(archDir, wavFile)).size
+                ...resolveEditionOffers('wav', wavFile, 'application/x-7z-compressed', 15.0)
               }
             }
           : {})
@@ -944,253 +1034,304 @@ async function publishOneDigitalAlbum({
   refreshDigital = false
 }) {
   const spec = entry.archives[editionKey];
-  if (!spec) return null;
+  if (!spec) return [];
 
-  const currentMtimeMs = Math.trunc(fs.statSync(spec.filePath).mtimeMs);
-  const stateKey = `${editionKey}:${entry.albumSlug}`;
-  const productName = `${entry.album.title} — ${spec.titleSuffix}`;
-  let record = state.digitalProducts[stateKey];
+  const offers =
+    Array.isArray(spec.offers) && spec.offers.length > 0
+      ? spec.offers
+      : [
+          {
+            stateKeySuffix: '',
+            productNameSuffix: '',
+            price: spec.price,
+            filePath: spec.filePath,
+            fileName: spec.fileName,
+            sizeBytes: spec.sizeBytes,
+            mtimeMs: Math.trunc(fs.statSync(spec.filePath).mtimeMs),
+            contentType: spec.contentType,
+            partNum: 1,
+            totalParts: 1
+          }
+        ];
 
-  if (refreshDigital) {
-    const isCurrentRefresh = Boolean(
-      record?.refreshedTwoTier &&
-        record?.archiveMtimeMs === currentMtimeMs &&
-        record?.sizeBytes === spec.sizeBytes &&
-        record?.productId &&
-        record?.fileAttached &&
-        record?.imageAttached &&
-        record?.published
-    );
-    if (isCurrentRefresh) {
-      console.log(`   ⏭️  [Album Refreshed & Current] ${productName} -> ${record.productId}`);
-      return record.productId;
-    }
-
-    // Collect every pre-reset Fourthwall product matching this SKU (from checkpoint + live shop list)
-    const matchingLive = (existingList || []).filter((p) => String(p?.name || '') === productName);
-    const oldIdsToArchive = [
-      ...new Set([record?.productId, ...matchingLive.map((p) => p.id)].filter(Boolean))
-    ];
-
-    for (const oldId of oldIdsToArchive) {
-      const delRes = await callFourthwallApi({
+  // If this edition split into multi-part Offers (`offers.length > 1`), clean any obsolete
+  // un-suffixed checkpoint record left over from an unsplit attempt.
+  if (offers.length > 1 && state.digitalProducts[`${editionKey}:${entry.albumSlug}`]) {
+    const staleRec = state.digitalProducts[`${editionKey}:${entry.albumSlug}`];
+    if (staleRec?.productId) {
+      await callFourthwallApi({
         method: 'DELETE',
-        endpoint: `/products/${oldId}`,
+        endpoint: `/products/${staleRec.productId}`,
         user,
         pw,
         bucket: 'general'
       });
-      if ((delRes.status >= 200 && delRes.status < 300) || delRes.status === 404) {
-        console.log(`   🗑️  Archived pre-reset digital SKU ${oldId} (${productName})`);
-      } else {
-        // Fallback: hide pre-reset product so it cannot appear publicly alongside the replacement
-        const hideRes = await callFourthwallApi({
-          method: 'PUT',
-          endpoint: `/products/${oldId}/state`,
-          user,
-          pw,
-          bucket: 'general',
-          body: { state: 'HIDDEN' }
-        });
-        if (hideRes.status < 200 || hideRes.status >= 300) {
-          throw new Error(
-            `Failed archiving/hiding pre-reset digital SKU ${oldId} (DELETE HTTP ${delRes.status}, PUT state HTTP ${hideRes.status}): ${delRes.rawBody}`
-          );
-        }
-        console.warn(`   ⚠️  Hid pre-reset digital SKU ${oldId} (DELETE returned HTTP ${delRes.status})`);
-      }
     }
-
-    if (Array.isArray(existingList)) {
-      for (let idx = existingList.length - 1; idx >= 0; idx -= 1) {
-        if (oldIdsToArchive.includes(existingList[idx]?.id)) {
-          existingList.splice(idx, 1);
-        }
-      }
-    }
-    existingByName.delete(productName);
-    record = null;
-    delete state.digitalProducts[stateKey];
+    delete state.digitalProducts[`${editionKey}:${entry.albumSlug}`];
     saveCheckpointState(state);
-  } else if (record?.productId && record.fileAttached && record.imageAttached && record.published) {
-    console.log(`   ⏭️  [Album Cached] ${productName} -> ${record.productId}`);
-    return record.productId;
   }
 
-  if (!record?.productId && !refreshDigital) {
-    const preExisting = existingByName.get(productName);
-    if (preExisting) {
+  let coverUpload = null;
+  const publishedIds = [];
+
+  for (const offerSpec of offers) {
+    const currentMtimeMs = offerSpec.mtimeMs;
+    const stateKey = `${editionKey}:${entry.albumSlug}${offerSpec.stateKeySuffix}`;
+    const productName = `${entry.album.title} — ${spec.titleSuffix}${offerSpec.productNameSuffix}`;
+    let record = state.digitalProducts[stateKey];
+
+    if (refreshDigital) {
+      const isCurrentRefresh = Boolean(
+        record?.refreshedTwoTier &&
+          record?.archiveMtimeMs === currentMtimeMs &&
+          record?.sizeBytes === offerSpec.sizeBytes &&
+          record?.productId &&
+          record?.fileAttached &&
+          record?.imageAttached &&
+          record?.published
+      );
+      if (isCurrentRefresh) {
+        console.log(`   ⏭️  [Album Refreshed & Current] ${productName} -> ${record.productId}`);
+        publishedIds.push(record.productId);
+        continue;
+      }
+
+      // Collect every pre-reset Fourthwall product matching this SKU (from checkpoint + live shop list)
+      const matchingLive = (existingList || []).filter((p) => String(p?.name || '') === productName);
+      const oldIdsToArchive = [
+        ...new Set([record?.productId, ...matchingLive.map((p) => p.id)].filter(Boolean))
+      ];
+
+      for (const oldId of oldIdsToArchive) {
+        const delRes = await callFourthwallApi({
+          method: 'DELETE',
+          endpoint: `/products/${oldId}`,
+          user,
+          pw,
+          bucket: 'general'
+        });
+        if ((delRes.status >= 200 && delRes.status < 300) || delRes.status === 404) {
+          console.log(`   🗑️  Archived pre-reset digital SKU ${oldId} (${productName})`);
+        } else {
+          const hideRes = await callFourthwallApi({
+            method: 'PUT',
+            endpoint: `/products/${oldId}/state`,
+            user,
+            pw,
+            bucket: 'general',
+            body: { state: 'HIDDEN' }
+          });
+          if (hideRes.status < 200 || hideRes.status >= 300) {
+            throw new Error(
+              `Failed archiving/hiding pre-reset digital SKU ${oldId} (DELETE HTTP ${delRes.status}, PUT state HTTP ${hideRes.status}): ${delRes.rawBody}`
+            );
+          }
+          console.warn(`   ⚠️  Hid pre-reset digital SKU ${oldId} (DELETE returned HTTP ${delRes.status})`);
+        }
+      }
+
+      if (Array.isArray(existingList)) {
+        for (let idx = existingList.length - 1; idx >= 0; idx -= 1) {
+          if (oldIdsToArchive.includes(existingList[idx]?.id)) {
+            existingList.splice(idx, 1);
+          }
+        }
+      }
+      existingByName.delete(productName);
+      record = null;
+      delete state.digitalProducts[stateKey];
+      saveCheckpointState(state);
+    } else if (record?.productId && record.fileAttached && record.imageAttached && record.published) {
+      console.log(`   ⏭️  [Album Cached] ${productName} -> ${record.productId}`);
+      publishedIds.push(record.productId);
+      continue;
+    }
+
+    if (!record?.productId && !refreshDigital) {
+      const preExisting = existingByName.get(productName);
+      if (preExisting) {
+        record = {
+          productId: preExisting.id,
+          name: productName,
+          albumSlug: entry.albumSlug,
+          boutique: entry.artistSlug,
+          edition: editionKey,
+          archiveName: offerSpec.fileName,
+          sizeBytes: offerSpec.sizeBytes,
+          archiveMtimeMs: currentMtimeMs,
+          fileAttached: Array.isArray(preExisting.digitalFiles) && preExisting.digitalFiles.length > 0,
+          imageAttached: Array.isArray(preExisting.images) && preExisting.images.length > 0,
+          published: preExisting?.access?.type === 'PUBLIC'
+        };
+        state.digitalProducts[stateKey] = record;
+        saveCheckpointState(state);
+      }
+    }
+
+    // 1. Ensure cover art is uploaded to `/media/upload-url` first
+    if (!coverUpload) {
+      coverUpload = await ensureMediaImageUploaded({
+        filePath: entry.coverArtPath,
+        registerForPod: false,
+        state,
+        user,
+        pw
+      });
+    }
+
+    // 2. Create digital product shell (`publishOnCreate: false` until archive + art are attached!)
+    if (!record?.productId) {
+      const descriptionHtml = buildHarperAlbumDescriptionHtml(
+        entry.album,
+        editionKey,
+        offerSpec.totalParts
+      );
+      console.log(
+        `   💿 Creating digital album shell: ${productName} ($${offerSpec.price.toFixed(2)}, ${(offerSpec.sizeBytes / (1024 * 1024)).toFixed(1)} MB)...`
+      );
+      const createRes = await callFourthwallApi({
+        method: 'POST',
+        endpoint: '/products',
+        user,
+        pw,
+        bucket: 'heavy',
+        body: {
+          type: 'digital',
+          name: productName,
+          description: descriptionHtml,
+          price: offerSpec.price,
+          publishOnCreate: false
+        }
+      });
+
+      if (createRes.status < 200 || createRes.status >= 300 || !createRes.data?.productId) {
+        throw new Error(
+          `POST /products (digital) failed (HTTP ${createRes.status}) for ${productName}: ${createRes.rawBody}`
+        );
+      }
+
       record = {
-        productId: preExisting.id,
+        productId: createRes.data.productId,
         name: productName,
         albumSlug: entry.albumSlug,
         boutique: entry.artistSlug,
         edition: editionKey,
-        archiveName: spec.fileName,
-        sizeBytes: spec.sizeBytes,
+        archiveName: offerSpec.fileName,
+        sizeBytes: offerSpec.sizeBytes,
         archiveMtimeMs: currentMtimeMs,
-        fileAttached: Array.isArray(preExisting.digitalFiles) && preExisting.digitalFiles.length > 0,
-        imageAttached: Array.isArray(preExisting.images) && preExisting.images.length > 0,
-        published: preExisting?.access?.type === 'PUBLIC'
+        partNum: offerSpec.partNum,
+        totalParts: offerSpec.totalParts,
+        refreshedTwoTier: true,
+        fileAttached: false,
+        imageAttached: false,
+        published: false
       };
       state.digitalProducts[stateKey] = record;
       saveCheckpointState(state);
     }
-  }
 
-  // 1. Ensure cover art is uploaded to `/media/upload-url` first
-  const coverUpload = await ensureMediaImageUploaded({
-    filePath: entry.coverArtPath,
-    registerForPod: false,
-    state,
-    user,
-    pw
-  });
-
-  // 2. Create digital product shell (`publishOnCreate: false` until archive + art are attached!)
-  if (!record?.productId) {
-    const descriptionHtml = buildHarperAlbumDescriptionHtml(entry.album, editionKey);
-    console.log(
-      `   💿 Creating digital album shell: ${productName} ($${spec.price.toFixed(2)}, ${(spec.sizeBytes / (1024 * 1024)).toFixed(1)} MB)...`
-    );
-    const createRes = await callFourthwallApi({
-      method: 'POST',
-      endpoint: '/products',
-      user,
-      pw,
-      bucket: 'heavy',
-      body: {
-        type: 'digital',
-        name: productName,
-        description: descriptionHtml,
-        price: spec.price,
-        publishOnCreate: false
+    // 3. Upload & confirm the `< 1 GiB` Harper Vault archive
+    if (!record.fileAttached) {
+      console.log(
+        `      ↳ Uploading ${offerSpec.fileName} (${(offerSpec.sizeBytes / (1024 * 1024)).toFixed(1)} MB) to Fourthwall GCS...`
+      );
+      const urlRes = await callFourthwallApi({
+        method: 'POST',
+        endpoint: `/products/${record.productId}/digital-files/upload-url`,
+        user,
+        pw,
+        bucket: 'general',
+        body: {
+          fileName: offerSpec.fileName,
+          contentType: offerSpec.contentType,
+          size: offerSpec.sizeBytes
+        }
+      });
+      if (urlRes.status < 200 || urlRes.status >= 300 || !urlRes.data?.uploadUrl) {
+        throw new Error(
+          `POST /digital-files/upload-url failed (HTTP ${urlRes.status}) for ${offerSpec.fileName}: ${urlRes.rawBody}`
+        );
       }
-    });
 
-    if (createRes.status < 200 || createRes.status >= 300 || !createRes.data?.productId) {
-      throw new Error(
-        `POST /products (digital) failed (HTTP ${createRes.status}) for ${productName}: ${createRes.rawBody}`
-      );
-    }
+      await uploadBytesToPresignedGcsUrl({
+        uploadUrl: urlRes.data.uploadUrl,
+        filePath: offerSpec.filePath,
+        contentType: offerSpec.contentType,
+        sizeBytes: offerSpec.sizeBytes
+      });
 
-    record = {
-      productId: createRes.data.productId,
-      name: productName,
-      albumSlug: entry.albumSlug,
-      boutique: entry.artistSlug,
-      edition: editionKey,
-      archiveName: spec.fileName,
-      sizeBytes: spec.sizeBytes,
-      archiveMtimeMs: currentMtimeMs,
-      refreshedTwoTier: true,
-      fileAttached: false,
-      imageAttached: false,
-      published: false
-    };
-    state.digitalProducts[stateKey] = record;
-    saveCheckpointState(state);
-  }
-
-  // 3. Upload & confirm the Harper Vault archive (`-flac.7z` / `-standard-archive.zip` / `-wav.7z`)
-  if (!record.fileAttached) {
-    console.log(
-      `      ↳ Uploading ${spec.fileName} (${(spec.sizeBytes / (1024 * 1024)).toFixed(1)} MB) to Fourthwall GCS...`
-    );
-    const urlRes = await callFourthwallApi({
-      method: 'POST',
-      endpoint: `/products/${record.productId}/digital-files/upload-url`,
-      user,
-      pw,
-      bucket: 'general',
-      body: {
-        fileName: spec.fileName,
-        contentType: spec.contentType,
-        size: spec.sizeBytes
+      const confirmRes = await callFourthwallApi({
+        method: 'POST',
+        endpoint: `/products/${record.productId}/digital-files`,
+        user,
+        pw,
+        bucket: 'general',
+        body: {
+          fileUrl: urlRes.data.fileUrl,
+          fileName: offerSpec.fileName
+        }
+      });
+      if (confirmRes.status < 200 || confirmRes.status >= 300) {
+        throw new Error(
+          `POST /digital-files confirm failed (HTTP ${confirmRes.status}) for ${offerSpec.fileName}: ${confirmRes.rawBody}`
+        );
       }
-    });
-    if (urlRes.status < 200 || urlRes.status >= 300 || !urlRes.data?.uploadUrl) {
-      throw new Error(
-        `POST /digital-files/upload-url failed (HTTP ${urlRes.status}) for ${spec.fileName}: ${urlRes.rawBody}`
-      );
+
+      record.fileAttached = true;
+      saveCheckpointState(state);
     }
 
-    await uploadBytesToPresignedGcsUrl({
-      uploadUrl: urlRes.data.uploadUrl,
-      filePath: spec.filePath,
-      contentType: spec.contentType,
-      sizeBytes: spec.sizeBytes
-    });
-
-    const confirmRes = await callFourthwallApi({
-      method: 'POST',
-      endpoint: `/products/${record.productId}/digital-files`,
-      user,
-      pw,
-      bucket: 'general',
-      body: {
-        fileUrl: urlRes.data.fileUrl,
-        fileName: spec.fileName
+    // 4. Attach showcase album cover image
+    if (!record.imageAttached) {
+      const imgRes = await callFourthwallApi({
+        method: 'POST',
+        endpoint: `/products/${record.productId}/images`,
+        user,
+        pw,
+        bucket: 'general',
+        body: {
+          images: [
+            {
+              url: coverUpload.fileUrl,
+              width: coverUpload.width,
+              height: coverUpload.height
+            }
+          ]
+        }
+      });
+      if (imgRes.status < 200 || imgRes.status >= 300) {
+        throw new Error(
+          `POST /products/${record.productId}/images failed (HTTP ${imgRes.status}): ${imgRes.rawBody}`
+        );
       }
-    });
-    if (confirmRes.status < 200 || confirmRes.status >= 300) {
-      throw new Error(
-        `POST /digital-files confirm failed (HTTP ${confirmRes.status}) for ${spec.fileName}: ${confirmRes.rawBody}`
-      );
+      record.imageAttached = true;
+      saveCheckpointState(state);
     }
 
-    record.fileAttached = true;
-    saveCheckpointState(state);
-  }
-
-  // 4. Attach showcase album cover image
-  if (!record.imageAttached) {
-    const imgRes = await callFourthwallApi({
-      method: 'POST',
-      endpoint: `/products/${record.productId}/images`,
-      user,
-      pw,
-      bucket: 'general',
-      body: {
-        images: [
-          {
-            url: coverUpload.fileUrl,
-            width: coverUpload.width,
-            height: coverUpload.height
-          }
-        ]
+    // 5. Transition lifecycle state from `HIDDEN` -> `PUBLIC`
+    if (!record.published) {
+      const pubRes = await callFourthwallApi({
+        method: 'PUT',
+        endpoint: `/products/${record.productId}/state`,
+        user,
+        pw,
+        bucket: 'general',
+        body: { state: 'PUBLIC' }
+      });
+      if (pubRes.status < 200 || pubRes.status >= 300) {
+        throw new Error(
+          `PUT /products/${record.productId}/state PUBLIC failed (HTTP ${pubRes.status}): ${pubRes.rawBody}`
+        );
       }
-    });
-    if (imgRes.status < 200 || imgRes.status >= 300) {
-      throw new Error(
-        `POST /products/${record.productId}/images failed (HTTP ${imgRes.status}): ${imgRes.rawBody}`
-      );
+      record.published = true;
+      saveCheckpointState(state);
     }
-    record.imageAttached = true;
-    saveCheckpointState(state);
+
+    console.log(`   ✅ [Album Live] ${productName} -> ${record.productId}`);
+    publishedIds.push(record.productId);
   }
 
-  // 5. Transition lifecycle state from `HIDDEN` -> `PUBLIC`
-  if (!record.published) {
-    const pubRes = await callFourthwallApi({
-      method: 'PUT',
-      endpoint: `/products/${record.productId}/state`,
-      user,
-      pw,
-      bucket: 'general',
-      body: { state: 'PUBLIC' }
-    });
-    if (pubRes.status < 200 || pubRes.status >= 300) {
-      throw new Error(
-        `PUT /products/${record.productId}/state PUBLIC failed (HTTP ${pubRes.status}): ${pubRes.rawBody}`
-      );
-    }
-    record.published = true;
-    saveCheckpointState(state);
-  }
-
-  console.log(`   ✅ [Album Live] ${productName} -> ${record.productId}`);
-  return record.productId;
+  return publishedIds;
 }
 
 /**
@@ -1411,9 +1552,26 @@ async function main() {
     (sum, a) => sum + editionsToPublish.filter((ed) => Boolean(a.archives[ed])).length,
     0
   );
+  const totalDigitalOffers = completeAlbums.reduce(
+    (sum, a) =>
+      sum +
+      editionsToPublish.reduce(
+        (s2, ed) => s2 + (a.archives[ed]?.offers?.length || (a.archives[ed] ? 1 : 0)),
+        0
+      ),
+    0
+  );
   const totalStorageBytes = completeAlbums.reduce(
     (sum, a) =>
-      sum + editionsToPublish.reduce((s2, ed) => s2 + (a.archives[ed]?.sizeBytes || 0), 0),
+      sum +
+      editionsToPublish.reduce(
+        (s2, ed) =>
+          s2 +
+          (a.archives[ed]?.offers
+            ? a.archives[ed].offers.reduce((s3, o) => s3 + (o.sizeBytes || 0), 0)
+            : a.archives[ed]?.sizeBytes || 0),
+        0
+      ),
     0
   );
 
@@ -1423,9 +1581,9 @@ async function main() {
   );
   console.log('========================================================================');
   console.log(` • Audio-Complete Albums Verified : ${completeAlbums.length} (incomplete albums excluded)`);
-  console.log(` • Harper Album SKUs Planned      : ${totalAlbumProducts} (${editionsToPublish.join(', ').toUpperCase()})`);
+  console.log(` • Harper Album SKUs Planned      : ${totalAlbumProducts} (${editionsToPublish.join(', ').toUpperCase()} across ${totalDigitalOffers} <1 GiB Offers)`);
   console.log(` • Physical POD Products Planned  : ${podManifest.length} across ${new Set(podManifest.map((p) => p.boutique)).size} Boutiques`);
-  console.log(` • Total Fourthwall Offers        : ${totalAlbumProducts + podManifest.length}`);
+  console.log(` • Total Fourthwall Offers        : ${totalDigitalOffers + podManifest.length}`);
   console.log(` • Total Digital Archive Storage  : ${(totalStorageBytes / 1e9).toFixed(2)} GB (${totalStorageBytes.toLocaleString()} bytes)`);
 
   if (isDryRun) {
@@ -1449,9 +1607,13 @@ async function main() {
   if (!onlyAlbumSlug) {
     const allowedDigitalNames = new Set();
     for (const entry of completeAlbums) {
-      const yearStr = entry.album.year ? ` (${entry.album.year})` : '';
       for (const spec of Object.values(entry.archives)) {
-        allowedDigitalNames.add(`${entry.album.artist} — ${entry.album.title}${yearStr} • ${spec.titleSuffix}`);
+        const offers = Array.isArray(spec.offers) && spec.offers.length > 0
+          ? spec.offers
+          : [{ productNameSuffix: '' }];
+        for (const o of offers) {
+          allowedDigitalNames.add(`${entry.album.title} — ${spec.titleSuffix}${o.productNameSuffix}`);
+        }
       }
     }
     for (let idx = existingList.length - 1; idx >= 0; idx -= 1) {
@@ -1460,7 +1622,7 @@ async function main() {
       const isHarperDigitalSku =
         String(p?.type || '').toUpperCase() === 'DIGITAL' ||
         (Array.isArray(p?.digitalFiles) && p.digitalFiles.length > 0) ||
-        /•\s*(?:Lossless FLAC Master Vault|Apple Lossless Master Vault|Standard Digital Archive|Studio Master Archive)/i.test(pName);
+        /(?:—|•)\s*(?:Lossless FLAC Master Vault|Apple Lossless Master Vault|Standard Digital Archive|Studio Master Archive)/i.test(pName);
       if (isHarperDigitalSku && !allowedDigitalNames.has(pName)) {
         console.log(`   🧹 Retiring incomplete/unlisted digital album SKU from Fourthwall: ${pName} (${p.id})...`);
         const delRes = await callFourthwallApi({
@@ -1548,7 +1710,7 @@ async function main() {
       console.log(
         `\n[Album ${albumCounter}/${totalAlbumProducts}] ${entry.album.artist} — ${entry.album.title} (${ed.toUpperCase()})`
       );
-      const prodId = await publishOneDigitalAlbum({
+      const prodIds = await publishOneDigitalAlbum({
         entry,
         editionKey: ed,
         existingList,
@@ -1558,10 +1720,13 @@ async function main() {
         pw,
         refreshDigital
       });
-      if (ed === 'flac' && prodId) {
-        albumProductIdBySlug.set(entry.albumSlug, prodId);
+      const idList = Array.isArray(prodIds) ? prodIds : prodIds ? [prodIds] : [];
+      if (ed === 'flac' && idList.length === 1) {
+        albumProductIdBySlug.set(entry.albumSlug, idList[0]);
       }
-      recordCollectionMembership(entry.artistSlug, 'lossless-albums', prodId);
+      for (const pid of idList) {
+        recordCollectionMembership(entry.artistSlug, 'lossless-albums', pid);
+      }
     }
   }
 

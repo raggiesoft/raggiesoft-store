@@ -535,16 +535,28 @@
         return null; // Reject incomplete albums
       }
       const sp = cls.matchedShowcaseAlbum;
-      const lower = String(raw.name || '').toLowerCase();
+      const rawAlbumName = String(raw.name || '');
+      const lower = rawAlbumName.toLowerCase();
+      let edKind = 'flac';
       let edLabel = 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)';
       if (lower.includes('apple lossless')) {
+        edKind = 'alac';
         edLabel = 'Apple Lossless Master Vault (ALAC .m4a + Booklet + Prompts + 4K Art — .zip)';
       } else if (lower.includes('.wav') || lower.includes('studio master archive')) {
+        edKind = 'wav';
         edLabel = 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)';
       } else if (lower.includes('standard digital') || lower.includes('mp3')) {
+        edKind = 'standard';
         edLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art — .zip)';
       }
-      if (variants[0]) variants[0].name = edLabel;
+      const pMatch = /\(Part\s+(\d+)\s+of\s+(\d+)/i.exec(rawAlbumName);
+      if (variants[0]) {
+        variants[0].name = edLabel;
+        variants[0].baseLabel = edLabel;
+        variants[0].editionKind = edKind;
+        variants[0].partNum = pMatch ? Number.parseInt(pMatch[1], 10) : 1;
+        variants[0].totalParts = pMatch ? Number.parseInt(pMatch[2], 10) : 1;
+      }
       return {
         id: String(raw.id || raw.slug || ''),
         canonicalKey: sp.canonicalKey,
@@ -596,33 +608,20 @@
       if (item.productType === 'albums' && item.albumSlug) {
         if (!albumBySlug[item.albumSlug]) {
           albumBySlug[item.albumSlug] = Object.assign({}, item, {
+            rawEditionVariants: item.variants.slice(),
             variants: item.variants.slice()
           });
         } else {
           const target = albumBySlug[item.albumSlug];
           item.variants.forEach(function (v) {
             if (
-              !target.variants.some(function (ev) {
+              !target.rawEditionVariants.some(function (ev) {
                 return ev.id === v.id;
               })
             ) {
-              target.variants.push(v);
+              target.rawEditionVariants.push(v);
             }
           });
-          target.variants.sort(function (a, b) {
-            if (a.price !== b.price) return a.price - b.price;
-            var rankA = a.name.indexOf('FLAC') !== -1 ? 1 : a.name.indexOf('ALAC') !== -1 ? 2 : 3;
-            var rankB = b.name.indexOf('FLAC') !== -1 ? 1 : b.name.indexOf('ALAC') !== -1 ? 2 : 3;
-            return rankA - rankB;
-          });
-          target.minPrice = target.variants[0].price;
-          target.maxPrice = target.variants[target.variants.length - 1].price;
-          if (target.variants.length > 1) {
-            target.badgeLabel = target.variants.length + ' Harper Formats';
-          }
-        }
-        if (item.variants[0] && (!flacVarByAlbum[item.albumSlug] || item.variants[0].name.includes('FLAC'))) {
-          flacVarByAlbum[item.albumSlug] = item.variants[0].id;
         }
       } else {
         pods.push(item);
@@ -630,7 +629,63 @@
     });
 
     const albums = Object.keys(albumBySlug).map(function (k) {
-      return albumBySlug[k];
+      const target = albumBySlug[k];
+      const rawVars = target.rawEditionVariants || target.variants || [];
+      const byKind = {};
+      rawVars.forEach(function (v) {
+        const ek = v.editionKind || v.name || v.id;
+        if (!byKind[ek]) byKind[ek] = [];
+        byKind[ek].push(v);
+      });
+
+      const mergedVars = Object.keys(byKind).map(function (ek) {
+        const list = byKind[ek].slice().sort(function (a, b) {
+          return (a.partNum || 1) - (b.partNum || 1);
+        });
+        if (list.length === 1) return list[0];
+        const sumPrice = Number(
+          list
+            .reduce(function (acc, x) {
+              return acc + Number(x.price || 0);
+            }, 0)
+            .toFixed(2)
+        );
+        const partIds = list.map(function (x) {
+          return x.id;
+        });
+        const baseLbl = list[0].baseLabel || list[0].name;
+        return Object.assign({}, list[0], {
+          id: partIds[0],
+          partVariantIds: partIds,
+          partCount: partIds.length,
+          price: sumPrice,
+          name: baseLbl.replace(/\)$/, ', ' + partIds.length + '-Part Multi-Disc Set)')
+        });
+      });
+
+      mergedVars.sort(function (a, b) {
+        if (a.price !== b.price) return a.price - b.price;
+        var rankA = a.name.indexOf('FLAC') !== -1 ? 1 : a.name.indexOf('ALAC') !== -1 ? 2 : 3;
+        var rankB = b.name.indexOf('FLAC') !== -1 ? 1 : b.name.indexOf('ALAC') !== -1 ? 2 : 3;
+        return rankA - rankB;
+      });
+
+      target.variants = mergedVars;
+      delete target.rawEditionVariants;
+      if (mergedVars.length > 0) {
+        target.minPrice = mergedVars[0].price;
+        target.maxPrice = mergedVars[mergedVars.length - 1].price;
+      }
+      if (mergedVars.length > 1) {
+        target.badgeLabel = mergedVars.length + ' Harper Formats';
+      }
+      const flacSingle = mergedVars.find(function (v) {
+        return v.name.indexOf('FLAC') !== -1 && (!v.partVariantIds || v.partVariantIds.length <= 1);
+      });
+      if (flacSingle) {
+        flacVarByAlbum[k] = flacSingle.id;
+      }
+      return target;
     });
 
     // Rebuild the 4 complete Digital Download Bundles against live Fourthwall variant IDs
@@ -2754,12 +2809,15 @@
         e.preventDefault();
         const prod = findProductById(quickAddEl.getAttribute('data-quick-add-id') || '');
         if (prod) {
+          const firstVar = prod.variants && prod.variants[0] ? prod.variants[0] : null;
           if (prod.isSampleBlueprint) {
-            addPreviewItemToBag(prod, prod.variants && prod.variants[0] ? prod.variants[0].id : '');
+            addPreviewItemToBag(prod, firstVar ? firstVar.id : '');
           } else if (Array.isArray(prod.bundleVariantIds) && prod.bundleVariantIds.length > 0) {
             addLiveVariantsBatchToBag(prod.bundleVariantIds);
-          } else if (prod.variants && prod.variants[0]) {
-            addLiveVariantToBag(prod.variants[0].id, 1);
+          } else if (firstVar && Array.isArray(firstVar.partVariantIds) && firstVar.partVariantIds.length > 1) {
+            addLiveVariantsBatchToBag(firstVar.partVariantIds);
+          } else if (firstVar) {
+            addLiveVariantToBag(firstVar.id, 1);
           }
         }
         return;
@@ -2769,11 +2827,18 @@
         const prod = state.selectedProduct;
         const sel = document.getElementById('variant-picker-select');
         const vid = sel ? sel.value : state.selectedVariantId;
+        const chosenVar = Array.isArray(prod.variants)
+          ? prod.variants.find(function (v) {
+              return v.id === vid;
+            })
+          : null;
         closeProductDetail();
         if (prod.isSampleBlueprint) {
           addPreviewItemToBag(prod, vid);
         } else if (Array.isArray(prod.bundleVariantIds) && prod.bundleVariantIds.length > 0) {
           addLiveVariantsBatchToBag(prod.bundleVariantIds);
+        } else if (chosenVar && Array.isArray(chosenVar.partVariantIds) && chosenVar.partVariantIds.length > 1) {
+          addLiveVariantsBatchToBag(chosenVar.partVariantIds);
         } else {
           addLiveVariantToBag(vid, 1);
         }
