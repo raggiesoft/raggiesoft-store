@@ -30,7 +30,7 @@
  *      `static-and-silence-complete-opera-bundle`, and
  *      `eleventh-child-complete-opera-bundle`) to the real Fourthwall
  *      `variantId`s of their constituent albums + their Fourthwall promotion
- *      codes (`FREEDOMERA`, `APEXCOLDWAR`, `STATICSILENCE`, `ELEVENTHCHILD`)!
+ *      codes (`FREEDOMVAULT`, `APEXCOLDVAULT`, `STATICVAULT`, `ELEVENTHVAULT`)!
  * ============================================================================
  */
 
@@ -44,6 +44,7 @@ import {
   ERA_BUNDLE_SPECS,
   buildBundleDescriptionHtml
 } from '../src/data/boutiques-catalog.mjs';
+import { buildHarperAlbumDescriptionHtml } from './fourthwall-admin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,6 +85,7 @@ function readEnvSilent(envFile) {
  */
 function fetchJsonViaCurl(url) {
   const cfg = [
+    'compressed',
     `url = "${url.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`,
     'silent',
     'show-error',
@@ -94,7 +96,7 @@ function fetchJsonViaCurl(url) {
   const res = spawnSync('curl', ['--max-time', '25', '--config', '-'], {
     input: cfg,
     encoding: 'utf-8',
-    maxBuffer: 25 * 1024 * 1024
+    maxBuffer: 50 * 1024 * 1024
   });
 
   const stdout = res.stdout || '';
@@ -149,9 +151,33 @@ function loadVerifiedCompleteAlbums() {
     if (!artistSlug || !albumSlug || catTracks.length === 0 || !catTracks.every((t) => Boolean(t.isPlayable))) {
       return false;
     }
+    if (
+      album.isComplete === false ||
+      String(album.status || '').toLowerCase() === 'in-progress' ||
+      String(album.status || '').toLowerCase() === 'coming-soon'
+    ) {
+      return false;
+    }
     if (!hasLocalArtists) return true;
 
     const albumDir = path.join(errAssetsRoot, 'artists', artistSlug, albumSlug);
+    const ajPath = path.join(albumDir, 'album.json');
+    if (fs.existsSync(ajPath)) {
+      const aj = JSON.parse(fs.readFileSync(ajPath, 'utf-8'));
+      const ajStatus = String(aj.status || '').trim().toLowerCase();
+      const ajCws = String(aj.creativeWorkStatus || '').trim().toLowerCase();
+      const ajPlanned = Number(aj.plannedTrackCount) || 0;
+      if (
+        aj.isComplete === false ||
+        ajStatus === 'in-progress' ||
+        ajStatus === 'coming-soon' ||
+        ajCws === 'in production' ||
+        (ajCws === 'upcoming release' && aj.isComplete !== true) ||
+        (ajPlanned > 0 && catTracks.length < ajPlanned)
+      ) {
+        return false;
+      }
+    }
     const tjPath = path.join(albumDir, 'tracks.json');
     if (!fs.existsSync(tjPath)) return false;
     const parsed = JSON.parse(fs.readFileSync(tjPath, 'utf-8'));
@@ -188,23 +214,30 @@ function classifyFourthwallProduct(raw, completeAlbumsByNormTitle) {
   // Check if this is an Engine Room Records digital album archive
   const isAlbumEdition =
     lowerName.includes('lossless flac') ||
+    lowerName.includes('apple lossless') ||
     lowerName.includes('studio master archive') ||
     lowerName.includes('standard digital archive') ||
     slug.includes('lossless-flac') ||
+    slug.includes('apple-lossless') ||
     slug.includes('studio-master-archive') ||
     slug.includes('standard-digital-archive');
 
   if (isAlbumEdition) {
-    const baseTitle = rawName.split(/\s+[—–-]\s+(?:Lossless|Studio Master|Standard Digital)/i)[0].trim();
+    const baseTitle = rawName
+      .split(/\s+[—–-]\s+(?:Lossless|Apple Lossless|Studio Master|Standard Digital)/i)[0]
+      .trim();
     const matchedAlbum = completeAlbumsByNormTitle.get(normalizeKey(baseTitle)) || null;
     let editionKind = 'flac';
     let editionLabel = 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)';
-    if (lowerName.includes('.wav') || lowerName.includes('studio master archive')) {
+    if (lowerName.includes('apple lossless') || slug.includes('apple-lossless')) {
+      editionKind = 'alac';
+      editionLabel = 'Apple Lossless Master Vault (ALAC .m4a + Booklet + Prompts + 4K Art — .zip)';
+    } else if (lowerName.includes('.wav') || lowerName.includes('studio master archive')) {
       editionKind = 'wav';
       editionLabel = 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)';
     } else if (lowerName.includes('standard digital') || lowerName.includes('mp3')) {
       editionKind = 'standard';
-      editionLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art)';
+      editionLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art — .zip)';
     }
     return {
       isAlbumEdition: true,
@@ -543,7 +576,9 @@ function main() {
         images: []
       });
 
-      if (ed.editionKind === 'flac' || !primaryFlacVariantByAlbumSlug.has(albumSlug)) {
+      if (ed.editionKind === 'flac') {
+        primaryFlacVariantByAlbumSlug.set(albumSlug, String(v0.id));
+      } else if (!primaryFlacVariantByAlbumSlug.has(albumSlug) && ed.editionKind !== 'standard') {
         primaryFlacVariantByAlbumSlug.set(albumSlug, String(v0.id));
       }
 
@@ -560,17 +595,27 @@ function main() {
       }
 
       if (!bestDescription || ed.editionKind === 'flac') {
-        bestDescription = sanitizeConsumerDescriptionHtml(ed.raw.description || '');
+        bestDescription = sanitizeConsumerDescriptionHtml(
+          buildHarperAlbumDescriptionHtml(album, ed.editionKind || 'flac') ||
+            ed.raw.description ||
+            ''
+        );
       }
     }
 
     if (mergedVariants.length === 0) continue;
-    mergedVariants.sort((a, b) => a.price - b.price);
+    const editionRank = { standard: 1, flac: 2, alac: 3, wav: 4 };
+    mergedVariants.sort(
+      (a, b) =>
+        a.price - b.price ||
+        (editionRank[a.editionKind] || 9) - (editionRank[b.editionKind] || 9)
+    );
 
     const prices = mergedVariants.map((v) => v.price);
     const minPrice = Math.min(...prices);
     const maxPrice = Math.max(...prices);
-    const primarySlug = mergedVariants[0].productSlug || `${albumSlug}-lossless-flac-vault`;
+    const flacVariant = mergedVariants.find((v) => v.editionKind === 'flac') || mergedVariants[0];
+    const primarySlug = flacVariant.productSlug || `${albumSlug}-lossless-flac-vault`;
     const badgeLabel =
       mergedVariants.length > 1
         ? `${mergedVariants.length} Harper Formats`

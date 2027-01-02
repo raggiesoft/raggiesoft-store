@@ -567,9 +567,9 @@ function renderSupportBody(checkoutDomain, loc, homeHref = '/') {
         </p>
       </article>
       <article class="info-card">
-        <h2>Looking for free MP3 streaming &amp; downloads?</h2>
+        <h2>Looking for free 128 kbps MP3 streaming &amp; downloads?</h2>
         <p>
-          You never need to buy anything to enjoy our music! Every playable song streams free in 320 kbps High Quality—with free CC BY-SA 4.0 MP3 downloads—anytime at <a href="https://music.raggiesoft.com">RaggieSoft Engine Room</a>.
+          You never need to buy anything to enjoy our music! Every finished song streams free in 128 kbps MP3—with free CC BY-SA 4.0 128 kbps MP3 Community Edition downloads—anytime at <a href="https://music.raggiesoft.com">RaggieSoft Engine Room</a>.
         </p>
       </article>
     </div>

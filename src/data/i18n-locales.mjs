@@ -27,7 +27,7 @@ const EN_US = {
   bagLabel: 'Bag',
 
   // Retail Omnibox Search & Quick Department Sub-Bar
-  searchPlaceholder: 'Search 28 lossless albums, 17 brand stores, tees, desk mats, mugs, stickers...',
+  searchPlaceholder: 'Search 35 lossless albums, 17 brand stores, tees, desk mats, mugs, stickers...',
   searchBtnLabel: 'Search',
   subnavHome: 'Store Home',
   subnavDeals: 'Digital Bundles',
@@ -127,10 +127,10 @@ const EN_US = {
     '100% ring-spun garment-dyed Comfort Colors 1717 cotton tees, 31.5" desk mats, and ceramic mugs.',
   trust3Title: 'Harper Lossless Vault Archives',
   trust3Body:
-    'Bit-for-bit lossless FLAC studio masters paired with 4K cover art, timed lyrics, prompts, and booklets.',
+    'Bit-for-bit Lossless FLAC, Apple Lossless (.m4a), Studio Master WAV, and MP3/OGG vaults with 4K art and booklets.',
   trust4Title: 'Always Free to Stream First',
   trust4Body:
-    'Every playable song streams 100% free in 320 kbps High-Quality MP3 inside RaggieSoft Engine Room.',
+    'Every finished song streams free anytime inside RaggieSoft Engine Room.',
 
   // Browse / Search / Department Grid Controls
   heroAllEyebrow: 'RaggieSoft & Engine Room Records • Official Catalog',
@@ -146,7 +146,7 @@ const EN_US = {
   deptWorlds: 'Books & Worlds',
   deptGames: 'Games & Studio',
   typeAll: 'All Categories',
-  typeAlbumsAll: 'Lossless Albums (FLAC)',
+  typeAlbumsAll: 'Lossless & Digital Albums',
   typeAlbumsWav: 'Studio Masters (FLAC / WAV)',
   typeAlbumsDigital: 'Digital Archives (MP3 / OGG)',
   typeBundles: 'Digital Album Bundles',

@@ -262,7 +262,7 @@ export const BOUTIQUES = [
 export const ERA_BUNDLE_SPECS = [
   {
     slug: 'the-freedom-era-collection',
-    promoCode: 'FREEDOMERA',
+    promoCode: 'FREEDOMVAULT',
     boutique: 'the-stardust-engine',
     artistName: 'The Stardust Engine',
     title: 'The "Freedom Era" Collection (5-Album Digital Download Bundle)',
@@ -295,7 +295,7 @@ export const ERA_BUNDLE_SPECS = [
   },
   {
     slug: 'the-apex-cold-war-collection',
-    promoCode: 'APEXCOLDWAR',
+    promoCode: 'APEXCOLDVAULT',
     boutique: 'the-stardust-engine',
     artistName: 'The Stardust Engine',
     title: 'The Apex "Cold War" Collection (3-Album Digital Download Bundle)',
@@ -320,7 +320,7 @@ export const ERA_BUNDLE_SPECS = [
   },
   {
     slug: 'static-and-silence-complete-opera-bundle',
-    promoCode: 'STATICSILENCE',
+    promoCode: 'STATICVAULT',
     boutique: 'the-paper-wall',
     artistName: 'The Paper Wall',
     title: 'Static & Silence — Complete Two-Book Rock Opera (Digital Download Bundle)',
@@ -344,7 +344,7 @@ export const ERA_BUNDLE_SPECS = [
   },
   {
     slug: 'eleventh-child-complete-opera-bundle',
-    promoCode: 'ELEVENTHCHILD',
+    promoCode: 'ELEVENTHVAULT',
     boutique: 'the-paper-wall',
     artistName: 'The Paper Wall',
     title: 'The Eleventh Child — Complete Two-Book Rock Opera (Digital Download Bundle)',
@@ -368,7 +368,7 @@ export const ERA_BUNDLE_SPECS = [
   },
   {
     slug: 'silver-gauntlet-trilogy-soundtrack-bundle',
-    promoCode: 'AETHELTRILOGY',
+    promoCode: 'AETHELVAULT',
     boutique: 'firelight',
     artistName: 'Firelight',
     title: 'The Silver Gauntlet of Aethel — Complete Trilogy Score Bundle',
@@ -419,7 +419,8 @@ export function buildBundleDescriptionHtml(b) {
     `<ul>`,
     `<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC studio renders with embedded track metadata, US ISRC codes, and cover art.</li>`,
     `<li><strong>Complete Digital Booklets &amp; Timed Lyrics:</strong> Full lyrics, synchronized sing-along timing files, studio metadata sheets, and archivist liner notes.</li>`,
-    `<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>`,
+    `<li><strong>Personal-Use Collector License:</strong> All enclosed lossless FLAC studio audio masters are Copyright &copy; Michael P. Ragsdale (Engine Room Records) &mdash; All Rights Reserved for your personal DRM-free listening and backup across your devices (public redistribution prohibited).</li>`,
+    `<li><strong>Open Studio Recreation Prompts &amp; 4K Cover Art:</strong> Includes open CC BY-SA 4.0 studio prompt sheets, lyrics, and 4K cover sleeves for every release in a high-efficiency solid archive (opens free with 7-Zip on Windows or Keka on Mac).</li>`,
     `</ul>`,
     `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
     `<p><em><strong>In-Universe:</strong> ${escapeHtml(b.artistName)} is a fictional musical project within the RaggieSoft universe.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records.</em></p>`
@@ -457,19 +458,21 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
     const albumDesc = escapeHtml(album.description || '');
 
     const unifiedDescHtml = [
-      `<p><strong>Engine Room Records: Official Harper Album Vault (FLAC, WAV, MP3 &amp; OGG)</strong></p>`,
+      `<p><strong>Engine Room Records: Official Harper Album Vault (FLAC, Apple Lossless, WAV, MP3 &amp; OGG)</strong></p>`,
       `<p>Collect the complete ${yearStr} release <em>${albumTitle}</em> by ${artistName}, packed directly by our in-house Harper mastering archiver with complete lyrics, studio metadata, open recreation prompts, and 4K cover art.</p>`,
       albumDesc ? `<p>${albumDesc}</p>` : '',
       `<p><strong>OFFICIAL TRACKLISTING (${allTracks.length} TRACKS)</strong></p>`,
       `<ol>${olItems}</ol>`,
       `<p><strong>HARPER VAULT ARCHIVE FORMATS</strong></p>`,
       `<ul>`,
-      `<li><strong>Audiophile Lossless FLAC Vault ($12.00):</strong> Bit-for-bit lossless FLAC studio masters for all ${allTracks.length} tracks + complete lyric &amp; lore booklet + timed lyrics + studio recreation prompts + 4K cover art in a high-efficiency solid archive.</li>`,
       `<li><strong>Standard Digital Archive ($8.00):</strong> Dual High-Fidelity LAME V0 MP3 and Ogg Vorbis Q9 OGG folders + booklet + timed lyrics + prompts + 4K cover art in a standard ZIP archive.</li>`,
+      `<li><strong>Audiophile Lossless FLAC Vault ($12.00):</strong> Bit-for-bit lossless FLAC studio masters for all ${allTracks.length} tracks + complete lyric &amp; lore booklet + timed lyrics + studio recreation prompts + 4K cover art in a high-efficiency solid archive.</li>`,
+      `<li><strong>Apple Lossless Master Vault ($12.00):</strong> Bit-for-bit lossless ALAC (.m4a) audio masters ready for Apple Music, Finder, iPhone, iPad, Mac, and CarPlay + booklet + timed lyrics + prompts + 4K cover art in a standard ZIP archive.</li>`,
       `<li><strong>Studio Master WAV Vault ($15.00):</strong> Uncompressed Broadcast Wave studio master WAV renders stamped with US ISRC headers + booklet + prompts + 4K cover art.</li>`,
+      `<li><strong>Personal-Use Collector License:</strong> All four Collector Vault audio editions above are Copyright &copy; Michael P. Ragsdale (Engine Room Records) &mdash; All Rights Reserved for personal DRM-free ownership (while the separate 128 kbps MP3 Community Edition, lyrics, and studio prompts remain open under CC BY-SA 4.0).</li>`,
       `</ul>`,
       `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
-      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license. (Every track also streams free in 320 kbps High-Quality MP3 anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">RaggieSoft Engine Room</a>.)</em></p>`
+      `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) by Michael P. Ragsdale under Engine Room Records, co-produced using a commercial Suno license. (Every finished song also streams free anytime in <a href="https://music.raggiesoft.com/${encodeURIComponent(artistSlug)}/${encodeURIComponent(album.slug)}">RaggieSoft Engine Room</a>.)</em></p>`
     ]
       .filter(Boolean)
       .join('\n');
@@ -483,19 +486,40 @@ function buildAlbumPreviewProducts(errAlbums, validBoutiqueSlugs) {
       department: 'music',
       boutique: artistSlug,
       productType: 'albums',
-      badgeLabel: 'Lossless FLAC Vault',
+      badgeLabel: '4 Harper Formats',
       descriptionHtml: unifiedDescHtml,
       available: true,
-      minPrice: 12,
-      maxPrice: 12,
+      minPrice: 8,
+      maxPrice: 15,
       currency: 'USD',
       primaryImage: artworkUrl,
       variants: [
+        {
+          id: `var-std-${album.slug}`,
+          name: 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art — .zip)',
+          available: true,
+          price: 8,
+          currency: 'USD'
+        },
         {
           id: `var-flac-${album.slug}`,
           name: 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)',
           available: true,
           price: 12,
+          currency: 'USD'
+        },
+        {
+          id: `var-alac-${album.slug}`,
+          name: 'Apple Lossless Master Vault (ALAC .m4a + Booklet + Prompts + 4K Art — .zip)',
+          available: true,
+          price: 12,
+          currency: 'USD'
+        },
+        {
+          id: `var-wav-${album.slug}`,
+          name: 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)',
+          available: true,
+          price: 15,
           currency: 'USD'
         }
       ],

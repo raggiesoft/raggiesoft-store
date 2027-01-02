@@ -37,13 +37,15 @@
  *           - 3 Dual-Sided Black Glossy Ceramic Studio Mugs ($18.00 / $19.55)
  *           - 3 Weatherproof Contour Die-Cut Vinyl Stickers ($5.50 / $5.98)
  *       • **22 Fourthwall Collections** (17 Boutique Stores + 5 Categories)
- *       • **4 Engine Room Subsidy Bundle Promotions** (`FREEDOMERA`,
- *         `APEXCOLDWAR`, `STATICSILENCE`, `ELEVENTHCHILD`)
+ *       • **4 Engine Room Subsidy Bundle Promotions** (`FREEDOMVAULT`,
+ *         `APEXCOLDVAULT`, `STATICVAULT`, `ELEVENTHVAULT`)
  *   - `--tier pro` (For Fourthwall Pro `500` max offers / `100 GB` storage):
  *       • Expands all 17 boutiques to all 4 physical POD items (`68` POD items)
- *         plus adds standalone Standard Digital (`MP3 V0 + OGG Q9`, $8.00) and
- *         Uncompressed Studio Master (`BWF WAV`, $15.00) SKUs (automatically
- *         grouped into single unified album cards on `store.raggiesoft.com`).
+ *         plus publishes all 4 Harper digital album editions per complete album:
+ *         Standard Digital (`MP3 V0 + OGG Q9`, $8.00), Lossless FLAC ($12.00),
+ *         Apple Lossless (`ALAC .m4a`, $12.00), and Uncompressed Studio Master
+ *         (`BWF WAV`, $15.00) — automatically grouped into single unified album
+ *         cards on `store.raggiesoft.com`.
  *
  * SECURITY (ZERO CREDENTIAL EXPOSURE):
  *   - Credentials from `raggiesoft-deployment-tools/.env` stay strictly in RAM
@@ -117,23 +119,92 @@ async function paceBucket(bucket) {
 
 /**
  * Reads exact pixel dimensions (`{ width, height }`) of a PNG or JPEG file on
- * disk using Python's `PIL.Image` header parser (instant, zero full decode).
+ * disk directly from its binary file headers in pure Node.js (zero Python/Pillow
+ * dependency, < 0.1 ms per image, cross-platform across macOS, Linux, and Windows),
+ * with a `/usr/bin/sips` fallback on macOS for any non-PNG/JPEG formats.
  */
 function getImageDimensions(imagePath) {
-  const py = spawnSync(
-    'python3',
-    [
-      '-c',
-      'import sys; from PIL import Image; im = Image.open(sys.argv[1]); print(f"{im.width}x{im.height}")',
-      imagePath
-    ],
-    { encoding: 'utf-8' }
-  );
-  if (py.status !== 0) {
-    throw new Error(`Failed reading image dimensions for ${imagePath}: ${py.stderr}`);
+  const buf = fs.readFileSync(imagePath);
+
+  // 1. PNG (`89 50 4E 47 0D 0A 1A 0A` followed by 4-byte length + `'IHDR'` + 4-byte width + 4-byte height)
+  if (
+    buf.length >= 24 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf.toString('ascii', 12, 16) === 'IHDR'
+  ) {
+    return {
+      width: buf.readUInt32BE(16),
+      height: buf.readUInt32BE(20)
+    };
   }
-  const [w, h] = py.stdout.trim().split('x').map((n) => Number.parseInt(n, 10));
-  return { width: w, height: h };
+
+  // 2. JPEG (`FF D8` SOI followed by TLV marker segments up to an `SOF0..SOFC` frame header)
+  if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let offset = 2;
+    while (offset < buf.length) {
+      while (offset < buf.length && buf[offset] !== 0xff) {
+        offset += 1;
+      }
+      while (offset < buf.length && buf[offset] === 0xff) {
+        offset += 1;
+      }
+      if (offset >= buf.length) break;
+
+      const marker = buf[offset];
+      offset += 1;
+
+      // Standalone zero-payload markers (`TEM` 0x01, `RST0..RST7` 0xD0..0xD7, `SOI` 0xD8)
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        continue;
+      }
+      // `EOI` (0xD9) or `SOS` Start of Scan (0xDA) ends header markers
+      if (marker === 0xd9 || marker === 0xda) {
+        break;
+      }
+      if (offset + 2 > buf.length) break;
+
+      const segLen = buf.readUInt16BE(offset);
+      if (segLen < 2 || offset + segLen > buf.length) break;
+
+      // All `SOF` Start-of-Frame markers (`0xC0..0xCF` except `0xC4` DHT, `0xC8` JPG, `0xCC` DAC)
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc &&
+        segLen >= 7
+      ) {
+        const height = buf.readUInt16BE(offset + 3);
+        const width = buf.readUInt16BE(offset + 5);
+        if (width > 0 && height > 0) {
+          return { width, height };
+        }
+      }
+
+      offset += segLen;
+    }
+  }
+
+  // 3. Fallback to macOS built-in `/usr/bin/sips` for any other image container
+  const sips = spawnSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', imagePath], {
+    encoding: 'utf-8'
+  });
+  if (sips.status === 0 && sips.stdout) {
+    const wMatch = /pixelWidth:\s*(\d+)/.exec(sips.stdout);
+    const hMatch = /pixelHeight:\s*(\d+)/.exec(sips.stdout);
+    if (wMatch && hMatch) {
+      return {
+        width: Number.parseInt(wMatch[1], 10),
+        height: Number.parseInt(hMatch[1], 10)
+      };
+    }
+  }
+
+  throw new Error(`Failed reading image dimensions for ${imagePath}`);
 }
 
 /**
@@ -187,6 +258,7 @@ async function callFourthwallApi({ method, endpoint, user, pw, body = null, buck
 
     const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     const lines = [
+      'compressed',
       `request = "${esc(method)}"`,
       `url = "${esc(url)}"`,
       'silent',
@@ -205,7 +277,7 @@ async function callFourthwallApi({ method, endpoint, user, pw, body = null, buck
     const res = spawnSync('curl', ['--max-time', String(timeoutSec), '--config', '-'], {
       input: lines.join('\n'),
       encoding: 'utf-8',
-      maxBuffer: 25 * 1024 * 1024
+      maxBuffer: 50 * 1024 * 1024
     });
 
     const out = res.stdout || '';
@@ -259,8 +331,8 @@ async function uploadBytesToPresignedGcsUrl({ uploadUrl, filePath, contentType, 
       'write-out = "\\n__HTTP_STATUS__:%{http_code}"'
     ];
 
-    // Allow up to 12 minutes per large lossless `.7z` upload on residential upstream
-    const res = spawnSync('curl', ['--max-time', '720', '--config', '-'], {
+    // Allow up to 40 minutes per multi-disc lossless `.7z` / `.zip` upload on residential upstream
+    const res = spawnSync('curl', ['--max-time', '2400', '--config', '-'], {
       input: cfgLines.join('\n'),
       encoding: 'utf-8'
     });
@@ -295,20 +367,29 @@ async function uploadBytesToPresignedGcsUrl({ uploadUrl, filePath, contentType, 
  */
 async function ensureMediaImageUploaded({ filePath, registerForPod, state, user, pw }) {
   const absPath = path.resolve(filePath);
-  if (registerForPod && state.registeredImages[absPath]?.imageId) {
+  const sizeBytes = fs.statSync(absPath).size;
+  if (
+    registerForPod &&
+    state.registeredImages[absPath]?.imageId &&
+    state.mediaUploads[absPath]?.size === sizeBytes
+  ) {
     return state.registeredImages[absPath];
   }
-  if (!registerForPod && state.mediaUploads[absPath]?.fileUrl) {
+  if (
+    !registerForPod &&
+    state.mediaUploads[absPath]?.fileUrl &&
+    state.mediaUploads[absPath]?.size === sizeBytes
+  ) {
     return state.mediaUploads[absPath];
   }
 
-  const sizeBytes = fs.statSync(absPath).size;
   const { width, height } = getImageDimensions(absPath);
   const ext = path.extname(absPath).toLowerCase();
   const contentType = ext === '.png' ? 'image/png' : 'image/jpeg';
   const fileName = path.basename(absPath);
 
-  let uploadInfo = state.mediaUploads[absPath];
+  let uploadInfo =
+    state.mediaUploads[absPath]?.size === sizeBytes ? state.mediaUploads[absPath] : null;
   if (!uploadInfo?.fileUrl) {
     const reqRes = await callFourthwallApi({
       method: 'POST',
@@ -393,8 +474,32 @@ function discoverCompleteAlbumsWithVaultArchives() {
 
     const catTracks = Array.isArray(album.tracks) ? album.tracks : [];
     if (catTracks.length === 0 || !catTracks.every((t) => Boolean(t.isPlayable))) continue;
+    if (
+      album.isComplete === false ||
+      String(album.status || '').toLowerCase() === 'in-progress' ||
+      String(album.status || '').toLowerCase() === 'coming-soon'
+    ) {
+      continue;
+    }
 
     const albumAssetsDir = path.join(errAssetsRoot, 'artists', artistSlug, albumSlug);
+    const albumJsonPath = path.join(albumAssetsDir, 'album.json');
+    if (fs.existsSync(albumJsonPath)) {
+      const aj = JSON.parse(fs.readFileSync(albumJsonPath, 'utf-8'));
+      const ajStatus = String(aj.status || '').trim().toLowerCase();
+      const ajCws = String(aj.creativeWorkStatus || '').trim().toLowerCase();
+      const ajPlanned = Number(aj.plannedTrackCount) || 0;
+      if (
+        aj.isComplete === false ||
+        ajStatus === 'in-progress' ||
+        ajStatus === 'coming-soon' ||
+        ajCws === 'in production' ||
+        (ajCws === 'upcoming release' && aj.isComplete !== true) ||
+        (ajPlanned > 0 && catTracks.length < ajPlanned)
+      ) {
+        continue;
+      }
+    }
     const tracksJsonPath = path.join(albumAssetsDir, 'tracks.json');
     if (!fs.existsSync(tracksJsonPath)) continue;
 
@@ -429,6 +534,7 @@ function discoverCompleteAlbumsWithVaultArchives() {
         .sort((a, b) => a.length - b.length)[0] || null;
 
     const flacFile = pickArch('-flac.7z');
+    const alacFile = pickArch('-alac.zip');
     const wavFile = pickArch('-wav.7z');
     const stdFile = pickArch('-standard-archive.zip');
     const coverArtPath = path.join(albumAssetsDir, 'album-art.jpg');
@@ -452,6 +558,19 @@ function discoverCompleteAlbumsWithVaultArchives() {
           fileName: flacFile,
           sizeBytes: fs.statSync(path.join(archDir, flacFile)).size
         },
+        ...(alacFile
+          ? {
+              alac: {
+                edition: 'alac',
+                price: 12.0,
+                titleSuffix: 'Apple Lossless Master Vault (ALAC)',
+                contentType: 'application/zip',
+                filePath: path.join(archDir, alacFile),
+                fileName: alacFile,
+                sizeBytes: fs.statSync(path.join(archDir, alacFile)).size
+              }
+            }
+          : {}),
         ...(stdFile
           ? {
               standard: {
@@ -665,6 +784,30 @@ function buildPodManifest(tier = 'free') {
 }
 
 /**
+ * Fetches every non-archived Fourthwall product across all paginated result pages
+ * (`size=50` per page) so `existingByName` never misses items once total offers
+ * exceed 100 under Fourthwall Pro.
+ */
+async function fetchAllNonArchivedProducts({ user, pw }) {
+  const all = [];
+  for (let page = 0; page < 20; page += 1) {
+    const res = await callFourthwallApi({
+      method: 'GET',
+      endpoint: `/products?page=${page}&size=50`,
+      user,
+      pw
+    });
+    if (res.status < 200 || res.status >= 300) break;
+    const batch = Array.isArray(res.data?.results) ? res.data.results : [];
+    for (const p of batch) {
+      if (p?.access?.type !== 'ARCHIVED') all.push(p);
+    }
+    if (res.data?.paging?.hasNextPage === false || batch.length < 50) break;
+  }
+  return all;
+}
+
+/**
  * Publishes a single physical POD product (`type: "design"`), saving checkpoints
  * after image registration and product creation.
  */
@@ -736,14 +879,9 @@ async function publishOnePodItem({ item, existingByName, state, user, pw }) {
         `   ⏳ POD pipeline returned HTTP ${res.status} on attempt ${podTry} for ${item.requestBody.name} — waiting 18s and checking if offer completed asynchronously...`
       );
       await sleep(18000);
-      const checkList = await callFourthwallApi({
-        method: 'GET',
-        endpoint: '/products?page=0&size=100',
-        user,
-        pw
-      });
-      const foundAsync = (checkList.data?.results || []).find(
-        (p) => p?.access?.type !== 'ARCHIVED' && String(p.name || '') === item.requestBody.name
+      const refreshedList = await fetchAllNonArchivedProducts({ user, pw });
+      const foundAsync = refreshedList.find(
+        (p) => String(p.name || '') === item.requestBody.name
       );
       if (foundAsync?.id) {
         state.podProducts[item.key] = {
@@ -786,21 +924,100 @@ async function publishOnePodItem({ item, existingByName, state, user, pw }) {
  * Publishes a single Harper Vault digital album edition (`type: "digital"`),
  * attaches its downloadable archive from `raggiesoft-vaults` and its `album-art.jpg`
  * showcase cover, and flips its state to `PUBLIC`.
+ *
+ * When `refreshDigital = true` (`--refresh-digital`), any pre-reset or outdated
+ * Fourthwall digital product matching this edition is archived via
+ * `DELETE /open-api/v1.0/products/{oldId}` and replaced with a freshly created
+ * product carrying the updated Two-Tier Collector Studio Master HTML description
+ * and newly rebuilt Harper Vault archive. Checkpointed via `refreshedTwoTier` +
+ * `archiveMtimeMs` so an interrupted refresh resumes cleanly without re-uploading
+ * already-refreshed albums.
  */
-async function publishOneDigitalAlbum({ entry, editionKey, existingByName, state, user, pw }) {
+async function publishOneDigitalAlbum({
+  entry,
+  editionKey,
+  existingList,
+  existingByName,
+  state,
+  user,
+  pw,
+  refreshDigital = false
+}) {
   const spec = entry.archives[editionKey];
   if (!spec) return null;
 
+  const currentMtimeMs = Math.trunc(fs.statSync(spec.filePath).mtimeMs);
   const stateKey = `${editionKey}:${entry.albumSlug}`;
   const productName = `${entry.album.title} — ${spec.titleSuffix}`;
   let record = state.digitalProducts[stateKey];
 
-  if (record?.productId && record.fileAttached && record.imageAttached && record.published) {
+  if (refreshDigital) {
+    const isCurrentRefresh = Boolean(
+      record?.refreshedTwoTier &&
+        record?.archiveMtimeMs === currentMtimeMs &&
+        record?.sizeBytes === spec.sizeBytes &&
+        record?.productId &&
+        record?.fileAttached &&
+        record?.imageAttached &&
+        record?.published
+    );
+    if (isCurrentRefresh) {
+      console.log(`   ⏭️  [Album Refreshed & Current] ${productName} -> ${record.productId}`);
+      return record.productId;
+    }
+
+    // Collect every pre-reset Fourthwall product matching this SKU (from checkpoint + live shop list)
+    const matchingLive = (existingList || []).filter((p) => String(p?.name || '') === productName);
+    const oldIdsToArchive = [
+      ...new Set([record?.productId, ...matchingLive.map((p) => p.id)].filter(Boolean))
+    ];
+
+    for (const oldId of oldIdsToArchive) {
+      const delRes = await callFourthwallApi({
+        method: 'DELETE',
+        endpoint: `/products/${oldId}`,
+        user,
+        pw,
+        bucket: 'general'
+      });
+      if ((delRes.status >= 200 && delRes.status < 300) || delRes.status === 404) {
+        console.log(`   🗑️  Archived pre-reset digital SKU ${oldId} (${productName})`);
+      } else {
+        // Fallback: hide pre-reset product so it cannot appear publicly alongside the replacement
+        const hideRes = await callFourthwallApi({
+          method: 'PUT',
+          endpoint: `/products/${oldId}/state`,
+          user,
+          pw,
+          bucket: 'general',
+          body: { state: 'HIDDEN' }
+        });
+        if (hideRes.status < 200 || hideRes.status >= 300) {
+          throw new Error(
+            `Failed archiving/hiding pre-reset digital SKU ${oldId} (DELETE HTTP ${delRes.status}, PUT state HTTP ${hideRes.status}): ${delRes.rawBody}`
+          );
+        }
+        console.warn(`   ⚠️  Hid pre-reset digital SKU ${oldId} (DELETE returned HTTP ${delRes.status})`);
+      }
+    }
+
+    if (Array.isArray(existingList)) {
+      for (let idx = existingList.length - 1; idx >= 0; idx -= 1) {
+        if (oldIdsToArchive.includes(existingList[idx]?.id)) {
+          existingList.splice(idx, 1);
+        }
+      }
+    }
+    existingByName.delete(productName);
+    record = null;
+    delete state.digitalProducts[stateKey];
+    saveCheckpointState(state);
+  } else if (record?.productId && record.fileAttached && record.imageAttached && record.published) {
     console.log(`   ⏭️  [Album Cached] ${productName} -> ${record.productId}`);
     return record.productId;
   }
 
-  if (!record?.productId) {
+  if (!record?.productId && !refreshDigital) {
     const preExisting = existingByName.get(productName);
     if (preExisting) {
       record = {
@@ -811,6 +1028,7 @@ async function publishOneDigitalAlbum({ entry, editionKey, existingByName, state
         edition: editionKey,
         archiveName: spec.fileName,
         sizeBytes: spec.sizeBytes,
+        archiveMtimeMs: currentMtimeMs,
         fileAttached: Array.isArray(preExisting.digitalFiles) && preExisting.digitalFiles.length > 0,
         imageAttached: Array.isArray(preExisting.images) && preExisting.images.length > 0,
         published: preExisting?.access?.type === 'PUBLIC'
@@ -864,6 +1082,8 @@ async function publishOneDigitalAlbum({ entry, editionKey, existingByName, state
       edition: editionKey,
       archiveName: spec.fileName,
       sizeBytes: spec.sizeBytes,
+      archiveMtimeMs: currentMtimeMs,
+      refreshedTwoTier: true,
       fileAttached: false,
       imageAttached: false,
       published: false
@@ -1021,7 +1241,7 @@ async function syncFourthwallCollections({ boutiqueOfferIds, categoryOfferIds, s
   }
 
   const categorySpecs = [
-    ['lossless-albums', 'Lossless Album Vaults (FLAC)', 'Bit-for-bit lossless FLAC studio master album archives packed by Harper with digital booklets, timed lyrics, studio prompts, and 4K cover art.'],
+    ['lossless-albums', 'Lossless Album Vaults (FLAC, Apple Lossless & WAV)', 'Bit-for-bit Lossless FLAC, Apple Lossless (.m4a), uncompressed Studio Master WAV, and MP3/OGG album archives packed by Harper with digital booklets, timed lyrics, studio prompts, and 4K cover art.'],
     ['crew-tees', 'Comfort Colors Heavyweight Crew Tees', 'Garment-dyed 100% ring-spun Comfort Colors 1717 cotton tees across Engine Room Records, Ocean View Archives, and RaggieSoft.'],
     ['studio-desk-mats', 'Extended Studio Desk Mats', 'Full-bleed 31.5" x 15.5" panoramic widescreen desk mats with stitched borders and non-slip rubber backing.'],
     ['studio-ceramic-mugs', 'Glossy Ceramic Studio Mugs', 'Dual-sided black glossy 11oz and 15oz ceramic studio mugs for reading rooms and late-night sessions.'],
@@ -1170,14 +1390,27 @@ async function main() {
   const args = process.argv.slice(2);
   const isDryRun = args.includes('--dry-run');
   const isPilot = args.includes('--pilot');
+  const refreshDigital = args.includes('--refresh-digital');
   const tierIdx = args.indexOf('--tier');
   const tier = tierIdx >= 0 && args[tierIdx + 1] ? args[tierIdx + 1].toLowerCase() : 'free';
+  const albumIdx = args.indexOf('--album');
+  const onlyAlbumSlug = albumIdx >= 0 && args[albumIdx + 1] ? args[albumIdx + 1].trim() : '';
 
-  const completeAlbums = discoverCompleteAlbumsWithVaultArchives();
-  const podManifest = buildPodManifest(tier);
-  const editionsToPublish = tier === 'pro' ? ['flac', 'standard', 'wav'] : ['flac'];
+  const allCompleteAlbums = discoverCompleteAlbumsWithVaultArchives();
+  const completeAlbums = onlyAlbumSlug
+    ? allCompleteAlbums.filter((a) => a.albumSlug === onlyAlbumSlug)
+    : allCompleteAlbums;
+  if (onlyAlbumSlug && completeAlbums.length === 0) {
+    throw new Error(`--album "${onlyAlbumSlug}" was not found among verified audio-complete albums.`);
+  }
 
-  const totalAlbumProducts = completeAlbums.length * editionsToPublish.length;
+  const podManifest = onlyAlbumSlug ? [] : buildPodManifest(tier);
+  const editionsToPublish = tier === 'pro' ? ['flac', 'alac', 'standard', 'wav'] : ['flac'];
+
+  const totalAlbumProducts = completeAlbums.reduce(
+    (sum, a) => sum + editionsToPublish.filter((ed) => Boolean(a.archives[ed])).length,
+    0
+  );
   const totalStorageBytes = completeAlbums.reduce(
     (sum, a) =>
       sum + editionsToPublish.reduce((s2, ed) => s2 + (a.archives[ed]?.sizeBytes || 0), 0),
@@ -1185,16 +1418,18 @@ async function main() {
   );
 
   console.log('========================================================================');
-  console.log(`🛍️  RaggieSoft Fourthwall Open API Publisher (Tier: ${tier.toUpperCase()})`);
+  console.log(
+    `🛍️  RaggieSoft Fourthwall Open API Publisher (Tier: ${tier.toUpperCase()}${refreshDigital ? ' • REFRESH-DIGITAL' : ''}${onlyAlbumSlug ? ` • ALBUM: ${onlyAlbumSlug}` : ''})`
+  );
   console.log('========================================================================');
-  console.log(` • Audio-Complete Albums Verified : ${completeAlbums.length} / 40 (12 incomplete excluded)`);
+  console.log(` • Audio-Complete Albums Verified : ${completeAlbums.length} (incomplete albums excluded)`);
   console.log(` • Harper Album SKUs Planned      : ${totalAlbumProducts} (${editionsToPublish.join(', ').toUpperCase()})`);
   console.log(` • Physical POD Products Planned  : ${podManifest.length} across ${new Set(podManifest.map((p) => p.boutique)).size} Boutiques`);
   console.log(` • Total Fourthwall Offers        : ${totalAlbumProducts + podManifest.length}`);
   console.log(` • Total Digital Archive Storage  : ${(totalStorageBytes / 1e9).toFixed(2)} GB (${totalStorageBytes.toLocaleString()} bytes)`);
 
   if (isDryRun) {
-    console.log('\n✅ Dry-run manifest verified cleanly. Pass `--pilot` or `--all` to execute.');
+    console.log('\n✅ Dry-run manifest verified cleanly. Pass `--pilot` or omit `--dry-run` to execute.');
     return;
   }
 
@@ -1205,18 +1440,53 @@ async function main() {
     throw new Error('Missing FOURTHWALL_OPEN_API_USER or FOURTHWALL_OPEN_API_PASSWORD in .env');
   }
 
-  // Fetch current live/hidden non-archived products on Fourthwall to avoid duplicates
-  const existingRes = await callFourthwallApi({
-    method: 'GET',
-    endpoint: '/products?page=0&size=100',
-    user,
-    pw
-  });
-  const existingList = Array.isArray(existingRes.data?.results) ? existingRes.data.results : [];
+  // Fetch all current live/hidden non-archived products on Fourthwall across all pages to avoid duplicates
+  const existingList = await fetchAllNonArchivedProducts({ user, pw });
+
+  // Retire (`DELETE`, falling back to `HIDDEN`) any pre-existing Fourthwall digital album SKUs
+  // whose album is marked incomplete (`isComplete: false` / `status: "in-progress"`) so incomplete
+  // albums are NEVER offered for sale on Fourthwall or `store.raggiesoft.com`!
+  if (!onlyAlbumSlug) {
+    const allowedDigitalNames = new Set();
+    for (const entry of completeAlbums) {
+      const yearStr = entry.album.year ? ` (${entry.album.year})` : '';
+      for (const spec of Object.values(entry.archives)) {
+        allowedDigitalNames.add(`${entry.album.artist} — ${entry.album.title}${yearStr} • ${spec.titleSuffix}`);
+      }
+    }
+    for (let idx = existingList.length - 1; idx >= 0; idx -= 1) {
+      const p = existingList[idx];
+      const pName = String(p?.name || '');
+      const isHarperDigitalSku =
+        String(p?.type || '').toUpperCase() === 'DIGITAL' ||
+        (Array.isArray(p?.digitalFiles) && p.digitalFiles.length > 0) ||
+        /•\s*(?:Lossless FLAC Master Vault|Apple Lossless Master Vault|Standard Digital Archive|Studio Master Archive)/i.test(pName);
+      if (isHarperDigitalSku && !allowedDigitalNames.has(pName)) {
+        console.log(`   🧹 Retiring incomplete/unlisted digital album SKU from Fourthwall: ${pName} (${p.id})...`);
+        const delRes = await callFourthwallApi({
+          method: 'DELETE',
+          endpoint: `/products/${p.id}`,
+          user,
+          pw,
+          bucket: 'general'
+        });
+        if (delRes.status < 200 || delRes.status >= 300) {
+          await callFourthwallApi({
+            method: 'PUT',
+            endpoint: `/products/${p.id}/state`,
+            user,
+            pw,
+            bucket: 'general',
+            body: { state: 'HIDDEN' }
+          });
+        }
+        existingList.splice(idx, 1);
+      }
+    }
+  }
+
   const existingByName = new Map(
-    existingList
-      .filter((p) => p?.access?.type !== 'ARCHIVED')
-      .map((p) => [String(p.name || ''), p])
+    existingList.map((p) => [String(p.name || ''), p])
   );
 
   const state = loadCheckpointState();
@@ -1225,17 +1495,19 @@ async function main() {
     console.log('\n🚀 Running 2-Item Pilot Test (1 Comfort Colors Crew Tee + 1 Harper Lossless FLAC Album)...');
     const pilotPod = podManifest[0]; // The Stardust Engine — Heavyweight Crew Tee
     const pilotAlbum =
-      completeAlbums.find((a) => a.albumSlug === '1978-voyages-on-the-seto-inland-sea') ||
+      completeAlbums.find((a) => a.albumSlug === '1987-electric-color') ||
       completeAlbums[0];
 
     await publishOnePodItem({ item: pilotPod, existingByName, state, user, pw });
     await publishOneDigitalAlbum({
       entry: pilotAlbum,
       editionKey: 'flac',
+      existingList,
       existingByName,
       state,
       user,
-      pw
+      pw,
+      refreshDigital
     });
     console.log('\n🎉 Pilot Test Succeeded! Check Storefront API & quota status.');
     return;
@@ -1256,15 +1528,19 @@ async function main() {
     categoryOfferIds.set(categorySlug, cList);
   };
 
-  console.log(`\n👕 Phase 1/4: Publishing ${podManifest.length} Physical POD Products...`);
-  for (let i = 0; i < podManifest.length; i += 1) {
-    const item = podManifest[i];
-    console.log(`\n[POD ${i + 1}/${podManifest.length}] ${item.requestBody.name}`);
-    const prodId = await publishOnePodItem({ item, existingByName, state, user, pw });
-    recordCollectionMembership(item.boutique, item.collectionTypeSlug, prodId);
+  if (!onlyAlbumSlug) {
+    console.log(`\n👕 Phase 1/4: Publishing ${podManifest.length} Physical POD Products...`);
+    for (let i = 0; i < podManifest.length; i += 1) {
+      const item = podManifest[i];
+      console.log(`\n[POD ${i + 1}/${podManifest.length}] ${item.requestBody.name}`);
+      const prodId = await publishOnePodItem({ item, existingByName, state, user, pw });
+      recordCollectionMembership(item.boutique, item.collectionTypeSlug, prodId);
+    }
   }
 
-  console.log(`\n💿 Phase 2/4: Publishing ${totalAlbumProducts} Harper Lossless Album Vaults...`);
+  console.log(
+    `\n💿 Phase 2/${onlyAlbumSlug ? '2' : '4'}: ${refreshDigital ? 'Refreshing' : 'Publishing'} ${totalAlbumProducts} Harper Collector Album Vaults...`
+  );
   let albumCounter = 0;
   for (const entry of completeAlbums) {
     for (const ed of editionsToPublish) {
@@ -1275,16 +1551,23 @@ async function main() {
       const prodId = await publishOneDigitalAlbum({
         entry,
         editionKey: ed,
+        existingList,
         existingByName,
         state,
         user,
-        pw
+        pw,
+        refreshDigital
       });
       if (ed === 'flac' && prodId) {
         albumProductIdBySlug.set(entry.albumSlug, prodId);
       }
       recordCollectionMembership(entry.artistSlug, 'lossless-albums', prodId);
     }
+  }
+
+  if (onlyAlbumSlug) {
+    console.log(`\n🎉 Scoped album publish/refresh completed cleanly for ${onlyAlbumSlug}!`);
+    return;
   }
 
   console.log('\n🗂️  Phase 3/4: Publishing Fourthwall Collections...');

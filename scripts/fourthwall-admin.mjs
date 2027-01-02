@@ -19,11 +19,16 @@
  *      lyric & lore booklet (`lyrics/*.md` + synchronized lyric timing files),
  *      per-song studio metadata sheets (`metadata/*.md`), and CC BY-SA 4.0
  *      recreation prompt sheets (`suno-prompts/*.md`).
- *   2. `wav` (`<year>-<album>-wav.7z` — $15.00):
+ *   2. `alac` (`<year>-<album>-alac.zip` — $12.00):
+ *      Bit-for-bit Apple Lossless audio (`*.m4a` ALAC) with embedded metadata
+ *      tags and cover art for instant playback across Mac, iPhone, iPad, Apple
+ *      Music, and CarPlay, plus the complete digital booklet, lyrics, metadata,
+ *      prompts, and 4K cover art in a universal `.zip` archive.
+ *   3. `wav` (`<year>-<album>-wav.7z` — $15.00):
  *      Uncompressed Broadcast Wave (BWF) Studio Master WAV files (`*.wav`)
  *      stamped with official US ISRC (`QTAHP`) headers, plus the complete
  *      digital booklet, lyrics, metadata, prompts, and 4K cover art.
- *   3. `standard` (`<year>-<album>-standard-archive.zip` — $8.00):
+ *   4. `standard` (`<year>-<album>-standard-archive.zip` — $8.00):
  *      Combined High-Fidelity LAME V0 Variable-Bitrate MP3 (`mp3/*.mp3`) AND
  *      Ogg Vorbis Q9 OGG (`ogg/*.ogg`) audio, plus the complete digital booklet,
  *      lyrics, metadata, prompts, and 4K cover art in a universal `.zip` file.
@@ -79,6 +84,7 @@ export function loadEnv(filePath = deployEnvPath) {
 export function curlOpenApi(method, url, user = '', pw = '', jsonBody = null, timeoutSec = 40) {
   const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const lines = [
+    'compressed',
     `request = "${esc(method)}"`,
     `url = "${esc(url)}"`,
     'silent',
@@ -97,7 +103,7 @@ export function curlOpenApi(method, url, user = '', pw = '', jsonBody = null, ti
   const res = spawnSync('curl', ['--max-time', String(timeoutSec), '--config', '-'], {
     input: lines.join('\n'),
     encoding: 'utf-8',
-    maxBuffer: 25 * 1024 * 1024
+    maxBuffer: 50 * 1024 * 1024
   });
   const out = res.stdout || '';
   const marker = '\n__HTTP_STATUS__:';
@@ -155,7 +161,12 @@ export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
   let audioBullet = `<li><strong>Bit-for-Bit Lossless FLAC Masters:</strong> Pure lossless FLAC audio files for all ${playableTracks.length} tracks—preserving 100% of the uncompressed studio master samples with full embedded track metadata, US ISRC codes, and cover art.</li>`;
   let containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a high-efficiency solid archive to keep downloads fast (opens free with 7-Zip on Windows or Keka and The Unarchiver on Mac).</li>`;
 
-  if (edition === 'wav') {
+  if (edition === 'alac') {
+    leadSentence = `Experience <em>${albumTitle}</em> (${yearStr}) by ${artistName} in native Apple Lossless studio fidelity. Packed directly by our in-house Harper mastering archiver, this collector vault edition delivers bit-for-bit Apple Lossless (.m4a) audio masters alongside complete lyrics, studio notes, and high-resolution artwork.`;
+    payloadHeading = 'THE HARPER APPLE LOSSLESS VAULT PAYLOAD (ALAC)';
+    audioBullet = `<li><strong>Bit-for-Bit Apple Lossless Masters:</strong> Pure lossless ALAC audio files (<code>.m4a</code>) for all ${playableTracks.length} tracks—ready for instant playback in Apple Music, Finder, iPhone, iPad, Mac, and CarPlay with embedded track metadata, US ISRC codes, and cover art.</li>`;
+    containerBullet = `<li><strong>Archive Delivery:</strong> Packaged in a universal standard <code>.zip</code> archive that opens natively on Mac, iPhone, iPad, Windows, and Linux.</li>`;
+  } else if (edition === 'wav') {
     leadSentence = `Experience <em>${albumTitle}</em> (${yearStr}) by ${artistName} exactly as it sounded on the studio monitors. Packed directly by our Harper mastering archiver, this vault edition delivers uncompressed Broadcast Wave studio master files alongside complete lyrics, studio notes, and 4K cover art.`;
     payloadHeading = 'THE HARPER STUDIO MASTER PAYLOAD (UNCOMPRESSED WAV)';
     audioBullet = `<li><strong>Uncompressed BWF Studio Masters:</strong> Pure, uncompressed WAV master renders for all ${playableTracks.length} tracks stamped with official US ISRC headers, preserving the exact bit-depth and sample rate of the studio session.</li>`;
@@ -176,11 +187,11 @@ export function buildHarperAlbumDescriptionHtml(album, edition = 'flac') {
     `<p><strong>${payloadHeading}</strong></p>`,
     `<ul>`,
     audioBullet,
-    `<li><strong>Complete Digital Booklet &amp; Timed Lyrics:</strong> Full song lyrics, synchronized sing-along timing files (<code>lyrics/</code>), per-song studio metadata sheets (<code>metadata/</code>), and archivist liner notes (<code>read-me.txt</code>).</li>`,
-    `<li><strong>Open Studio Recreation Prompts:</strong> Includes our open CC BY-SA 4.0 studio prompt sheets (<code>suno-prompts/</code>) documenting how each arrangement was crafted.</li>`,
+    `<li><strong>Complete Digital Booklet &amp; Timed Lyrics:</strong> Full song lyrics, synchronized sing-along timing files (<code>lyrics/</code>), per-song studio metadata sheets (<code>metadata/</code>), and Collector Studio Master license notes (<code>read-me.txt</code>).</li>`,
+    `<li><strong>Personal-Use Collector License:</strong> All enclosed high-bitrate and lossless studio audio files are Copyright &copy; Michael P. Ragsdale (Engine Room Records) &mdash; All Rights Reserved for your personal DRM-free listening and backup across all your devices (public redistribution prohibited).</li>`,
+    `<li><strong>Open Studio Recreation Prompts &amp; Free 128 kbps Sharing:</strong> Includes our open CC BY-SA 4.0 studio prompt sheets (<code>suno-prompts/</code>) and lyrics, while the separate 128 kbps MP3 Community Edition streams and shares free anytime inside <a href="${listeningUrl}">RaggieSoft Engine Room</a>.</li>`,
     `<li><strong>4K Gallery Cover Art:</strong> High-resolution digital album cover artwork (<code>album-art.jpg</code>).</li>`,
     containerBullet,
-    `<li><strong>Always Free to Stream in MP3:</strong> Every track also streams free in 320 kbps High-Quality MP3 (plus a free portable MP3 ZIP download) anytime inside <a href="${listeningUrl}">RaggieSoft Engine Room</a>.</li>`,
     `</ul>`,
     `<p><strong><span style="color: #ffc107;">⚠</span> ARCHIVIST &amp; META NOTE:</strong></p>`,
     `<p><em><strong>In-Universe:</strong> ${artistName} is a fictional musical project operating within the narrative universe of RaggieSoft.<br><strong>Real-World:</strong> Original digital audio release (2026) with narrative, lyrics, and character personas created by Michael P. Ragsdale, co-produced using a commercial Suno studio license and mastered in-house under Engine Room Records.</em></p>`
@@ -216,18 +227,24 @@ function cmdStatus() {
     );
   }
 
-  const prods = curlOpenApi(
-    'GET',
-    'https://api.fourthwall.com/open-api/v1.0/products?page=0&size=100',
-    user,
-    pw
-  );
-  if (prods.status === 200) {
-    const list = prods.data?.results || [];
-    const avail = list.filter((p) => p?.state?.type === 'AVAILABLE' && p?.access?.type === 'PUBLIC');
-    const other = list.length - avail.length;
+  const allOpenProds = [];
+  for (let page = 0; page < 20; page += 1) {
+    const prods = curlOpenApi(
+      'GET',
+      `https://api.fourthwall.com/open-api/v1.0/products?page=${page}&size=50`,
+      user,
+      pw
+    );
+    if (prods.status !== 200) break;
+    const batch = Array.isArray(prods.data?.results) ? prods.data.results : [];
+    allOpenProds.push(...batch);
+    if (prods.data?.paging?.hasNextPage === false || batch.length < 50) break;
+  }
+  if (allOpenProds.length > 0) {
+    const avail = allOpenProds.filter((p) => p?.state?.type === 'AVAILABLE' && p?.access?.type === 'PUBLIC');
+    const other = allOpenProds.length - avail.length;
     console.log(
-      `📦 Open API Products: ${avail.length} PUBLIC AVAILABLE, ${other} HIDDEN/ARCHIVED/SOLD_OUT (${list.length} returned)`
+      `📦 Open API Products: ${avail.length} PUBLIC AVAILABLE, ${other} HIDDEN/ARCHIVED/SOLD_OUT (${allOpenProds.length} total)`
     );
   }
 
@@ -246,7 +263,7 @@ function cmdStatus() {
 
 function cmdDraftAlbum(targetSpec, edition = 'flac') {
   if (!targetSpec || !targetSpec.includes('/')) {
-    console.error('Usage: node scripts/fourthwall-admin.mjs draft-album <artistSlug>/<albumSlug> [flac|wav|standard]');
+    console.error('Usage: node scripts/fourthwall-admin.mjs draft-album <artistSlug>/<albumSlug> [flac|alac|wav|standard]');
     process.exit(1);
   }
   const [artistSlug, albumSlug] = targetSpec.split('/');

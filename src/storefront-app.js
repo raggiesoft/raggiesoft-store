@@ -415,15 +415,17 @@
 
     const isAlbumEdition =
       name.includes('lossless flac') ||
+      name.includes('apple lossless') ||
       name.includes('studio master archive') ||
       name.includes('standard digital archive') ||
       slug.includes('lossless-flac') ||
+      slug.includes('apple-lossless') ||
       slug.includes('studio-master-archive') ||
       slug.includes('standard-digital-archive');
 
     if (isAlbumEdition) {
       const baseTitle = rawName
-        .split(/\s+[—–-]\s+(?:Lossless|Studio Master|Standard Digital)/i)[0]
+        .split(/\s+[—–-]\s+(?:Lossless|Apple Lossless|Studio Master|Standard Digital)/i)[0]
         .trim();
       const normBase = normalizeTitleKey(baseTitle);
       let matchedShowcaseAlbum = null;
@@ -535,10 +537,12 @@
       const sp = cls.matchedShowcaseAlbum;
       const lower = String(raw.name || '').toLowerCase();
       let edLabel = 'Audiophile Lossless FLAC Vault (FLAC + Booklet + Prompts + 4K Art)';
-      if (lower.includes('.wav') || lower.includes('studio master archive')) {
+      if (lower.includes('apple lossless')) {
+        edLabel = 'Apple Lossless Master Vault (ALAC .m4a + Booklet + Prompts + 4K Art — .zip)';
+      } else if (lower.includes('.wav') || lower.includes('studio master archive')) {
         edLabel = 'Studio Master WAV Vault (Uncompressed WAV + Booklet + Prompts + 4K Art)';
       } else if (lower.includes('standard digital') || lower.includes('mp3')) {
-        edLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art)';
+        edLabel = 'Standard Digital Archive (LAME V0 MP3 + Vorbis Q9 OGG + Booklet + 4K Art — .zip)';
       }
       if (variants[0]) variants[0].name = edLabel;
       return {
@@ -606,7 +610,10 @@
             }
           });
           target.variants.sort(function (a, b) {
-            return a.price - b.price;
+            if (a.price !== b.price) return a.price - b.price;
+            var rankA = a.name.indexOf('FLAC') !== -1 ? 1 : a.name.indexOf('ALAC') !== -1 ? 2 : 3;
+            var rankB = b.name.indexOf('FLAC') !== -1 ? 1 : b.name.indexOf('ALAC') !== -1 ? 2 : 3;
+            return rankA - rankB;
           });
           target.minPrice = target.variants[0].price;
           target.maxPrice = target.variants[target.variants.length - 1].price;
